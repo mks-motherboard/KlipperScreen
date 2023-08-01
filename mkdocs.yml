@@ -3,8 +3,8 @@ site_url: https://klipperscreen.readthedocs.io
 site_description: >-
   KlipperScreen documentation.
 
-repo_name: jordanruthe/KlipperScreen/
-repo_url: https://github.com/jordanruthe/KlipperScreen/
+repo_name: haicZhou/KlipperScreen/
+repo_url: https://github.com/haiZhou/KlipperScreen/
 nav:
     - Home: index.md
     - Setup:
