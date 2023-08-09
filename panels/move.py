@@ -30,6 +30,8 @@ class MovePanel(ScreenPanel):
             'z-': self._gtk.Button("z-closer", "Z-", "color3"),
             'home': self._gtk.Button("home", _("Home"), "color4"),
             'motors_off': self._gtk.Button("motor-off", _("Disable Motors"), "color4"),
+            'e1': self._gtk.Button("extruder-1", "E1", "color5"),
+            'e2': self._gtk.Button("extruder-2", "E2", "color5"),
         }
         self.buttons['x+'].connect("clicked", self.move, "X", "+")
         self.buttons['x-'].connect("clicked", self.move, "X", "-")
@@ -37,6 +39,8 @@ class MovePanel(ScreenPanel):
         self.buttons['y-'].connect("clicked", self.move, "Y", "-")
         self.buttons['z+'].connect("clicked", self.move, "Z", "+")
         self.buttons['z-'].connect("clicked", self.move, "Z", "-")
+        self.buttons['e1'].connect("clicked", self.choice_E1)
+        self.buttons['e2'].connect("clicked", self.choice_E2)
         self.buttons['home'].connect("clicked", self.home)
         script = {"script": "M18"}
         self.buttons['motors_off'].connect("clicked", self._screen._confirm_send_action,
@@ -57,6 +61,8 @@ class MovePanel(ScreenPanel):
                 grid.attach(self.buttons['z-'], 2, 2, 1, 1)
             grid.attach(self.buttons['y+'], 1, 0, 1, 1)
             grid.attach(self.buttons['y-'], 1, 1, 1, 1)
+            grid.attach(self.labels['e1'], 3, 0, 1, 1)
+            grid.attach(self.labels['e2'], 3, 1, 1, 1)
 
         else:
             if self._screen.lang_ltr:
@@ -69,6 +75,8 @@ class MovePanel(ScreenPanel):
             grid.attach(self.buttons['y-'], 1, 1, 1, 1)
             grid.attach(self.buttons['z+'], 3, 0, 1, 1)
             grid.attach(self.buttons['z-'], 3, 1, 1, 1)
+            grid.attach(self.labels['e1'], 4, 0, 1, 1)
+            grid.attach(self.labels['e2'], 4, 1, 1, 1)
 
         grid.attach(self.buttons['home'], 0, 0, 1, 1)
         grid.attach(self.buttons['motors_off'], 2, 0, 1, 1)
@@ -193,6 +201,13 @@ class MovePanel(ScreenPanel):
         self._screen._ws.klippy.gcode_script(f"{KlippyGcodes.MOVE_RELATIVE}\n{KlippyGcodes.MOVE} {axis}{dist} F{speed}")
         if self._printer.get_stat("gcode_move", "absolute_coordinates"):
             self._screen._ws.klippy.gcode_script("G90")
+
+    def choice_E1(self, widget):
+        self._screen._ws.klippy.gcode_script(KlippyGcodes.CHOICE_T0)
+
+    def choice_E2(self, widget):
+        self._screen._ws.klippy.gcode_script(KlippyGcodes.CHOICE_T1)
+
 
     def add_option(self, boxname, opt_array, opt_name, option):
         name = Gtk.Label()
