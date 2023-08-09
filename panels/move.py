@@ -61,8 +61,8 @@ class MovePanel(ScreenPanel):
                 grid.attach(self.buttons['z-'], 2, 2, 1, 1)
             grid.attach(self.buttons['y+'], 1, 0, 1, 1)
             grid.attach(self.buttons['y-'], 1, 1, 1, 1)
-            grid.attach(self.labels['e1'], 3, 0, 1, 1)
-            grid.attach(self.labels['e2'], 3, 1, 1, 1)
+            grid.attach(self.buttons['e1'], 3, 0, 1, 1)
+            grid.attach(self.buttons['e2'], 3, 1, 1, 1)
 
         else:
             if self._screen.lang_ltr:
@@ -75,8 +75,8 @@ class MovePanel(ScreenPanel):
             grid.attach(self.buttons['y-'], 1, 1, 1, 1)
             grid.attach(self.buttons['z+'], 3, 0, 1, 1)
             grid.attach(self.buttons['z-'], 3, 1, 1, 1)
-            grid.attach(self.labels['e1'], 4, 0, 1, 1)
-            grid.attach(self.labels['e2'], 4, 1, 1, 1)
+            grid.attach(self.buttons['e1'], 4, 0, 1, 1)
+            grid.attach(self.buttons['e2'], 4, 1, 1, 1)
 
         grid.attach(self.buttons['home'], 0, 0, 1, 1)
         grid.attach(self.buttons['motors_off'], 2, 0, 1, 1)
