@@ -13,6 +13,7 @@ class ScreenPanel:
     _printer = None
     _gtk = None
     ks_printer_cfg = None
+    Fine_tuning_mark = False
 
     def __init__(self, screen, title, **kwargs):
         self.menu = None
@@ -34,6 +35,13 @@ class ScreenPanel:
         self.bts = self._gtk.bsidescale
 
         self.update_dialog = None
+
+    def get_fine_tuning(self):
+        return ScreenPanel.Fine_tuning_mark
+
+    def set_fine_tuning(self, title):
+        ScreenPanel.Fine_tuning_mark = title
+
 
     def _autoscroll(self, scroll, *args):
         adj = scroll.get_vadjustment()

@@ -375,7 +375,7 @@ class JobStatusPanel(ScreenPanel):
             'pause': self._gtk.Button("pause", _("Pause"), "color1"),
             'restart': self._gtk.Button("refresh", _("Restart"), "color3"),
             'resume': self._gtk.Button("resume", _("Resume"), "color1"),
-            'save_offset_probe': self._gtk.Button("home-z", _("Save Z") + "\n" + "Probe", "color1"),
+            'save_offset_probe': self._gtk.Button("home-z", _("Save To") + "\n" + "Probe", "color1"),
             'save_offset_endstop': self._gtk.Button("home-z", _("Save Z") + "\n" + "Endstop", "color2"),
         }
         self.buttons['cancel'].connect("clicked", self.cancel)
@@ -717,6 +717,8 @@ class JobStatusPanel(ScreenPanel):
             self.labels["status"].set_label(_("Paused"))
         elif state == "printing":
             self.labels["status"].set_label(_("Printing"))
+            if self.state != state:
+                self.set_fine_tuning(False)
         elif state == "cancelling":
             self.labels["status"].set_label(_("Cancelling"))
         elif state == "cancelled" or (state == "standby" and self.state == "cancelling"):
@@ -727,6 +729,7 @@ class JobStatusPanel(ScreenPanel):
         self.show_buttons_for_state()
 
     def show_buttons_for_state(self):
+        fine_tuning = self.get_fine_tuning()
         self.buttons['button_grid'].remove_row(0)
         self.buttons['button_grid'].insert_row(0)
         if self.state == "printing":
@@ -746,7 +749,7 @@ class JobStatusPanel(ScreenPanel):
         else:
             offset = self._printer.get_stat("gcode_move", "homing_origin")
             self.zoffset = float(offset[2]) if offset else 0
-            if self.zoffset != 0:
+            if fine_tuning == True:
                 endstop = (self._printer.config_section_exists("stepper_z") and
                            not self._printer.get_config_section("stepper_z")['endstop_pin'].startswith("probe"))
                 if endstop:
