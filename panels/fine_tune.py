@@ -161,8 +161,8 @@ class FineTunePanel(ScreenPanel):
             return
 
         if "gcode_move" in data:
-            if "offset_position" in data["gcode_move"]:
-                self.labels['zoffset'].set_label(f'  {data["gcode_move"]["e1_offset_position"][2]:.3f}mm')
+            if "homing_origin" in data["gcode_move"]:
+                self.labels['zoffset'].set_label(f'  {data["gcode_move"]["homing_origin"][2]:.3f}mm')
             if "offset_position" in data["gcode_move"]:
                 self.labels['xoffset'].set_label(f'  {data["gcode_move"]["e1_offset_position"][0]:.2f}mm')
             if "offset_position" in data["gcode_move"]:
@@ -205,7 +205,7 @@ class FineTunePanel(ScreenPanel):
     def change_babystepping_z(self, widget, direction):
         if direction == "reset":
             self.labels['zoffset'].set_label('  0.00mm')
-            self._screen._ws.klippy.gcode_script("SET_GCODE_EOFFSET Z=0 MOVE=1")
+            self._screen._ws.klippy.gcode_script("SET_GCODE_OFFSET Z=0 MOVE=1")
         elif direction in ["+", "-"]:
             with contextlib.suppress(KeyError):
                 z_offset = float(self._printer.data["gcode_move"]["homing_origin"][2])
@@ -214,7 +214,7 @@ class FineTunePanel(ScreenPanel):
                 else:
                     z_offset -= float(self.bs_delta)
                 self.labels['zoffset'].set_label(f'  {z_offset:.3f}mm')
-            self._screen._ws.klippy.gcode_script(f"SET_GCODE_EOFFSET Z_ADJUST={direction}{self.bs_delta} MOVE=1")
+            self._screen._ws.klippy.gcode_script(f"SET_GCODE_OFFSET Z_ADJUST={direction}{self.bs_delta} MOVE=1")
 
     def change_bs_delta(self, widget, bs):
         logging.info(f"### BabyStepping {bs}")
