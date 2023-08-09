@@ -161,12 +161,12 @@ class FineTunePanel(ScreenPanel):
             return
 
         if "gcode_move" in data:
-            if "homing_origin" in data["gcode_move"]:
-                self.labels['zoffset'].set_label(f'  {data["gcode_move"]["homing_origin"][2]:.3f}mm')
-            if "homing_origin" in data["gcode_move"]:
-                self.labels['xoffset'].set_label(f'  {data["gcode_move"]["homing_origin"][0]:.2f}mm')
-            if "homing_origin" in data["gcode_move"]:
-                self.labels['yoffset'].set_label(f'  {data["gcode_move"]["homing_origin"][1]:.2f}mm')
+            if "offset_position" in data["gcode_move"]:
+                self.labels['zoffset'].set_label(f'  {data["gcode_move"]["e1_offset_position"][2]:.3f}mm')
+            if "offset_position" in data["gcode_move"]:
+                self.labels['xoffset'].set_label(f'  {data["gcode_move"]["e1_offset_position"][0]:.2f}mm')
+            if "offset_position" in data["gcode_move"]:
+                self.labels['yoffset'].set_label(f'  {data["gcode_move"]["e1_offset_position"][1]:.2f}mm')
             if "extrude_factor" in data["gcode_move"]:
                 self.extrusion = round(float(data["gcode_move"]["extrude_factor"]) * 100)
                 self.labels['extrudefactor'].set_label(f"  {self.extrusion:3}%")
@@ -177,7 +177,7 @@ class FineTunePanel(ScreenPanel):
     def change_babystepping_x(self, widget, direction):
         if direction == "reset":
             self.labels['xoffset'].set_label('  0.00mm')
-            self._screen._ws.klippy.gcode_script("SET_GCODE_OFFSET X=0 MOVE=1")
+            self._screen._ws.klippy.gcode_script("SET_GCODE_EOFFSET X=0 MOVE=1")
         elif direction in ["+", "-"]:
             with contextlib.suppress(KeyError):
                 x_offset = float(self._printer.data["gcode_move"]["homing_origin"][0])
@@ -186,12 +186,12 @@ class FineTunePanel(ScreenPanel):
                 else:
                     x_offset -= float(self.bs_delta)
                 self.labels['xoffset'].set_label(f'  {x_offset:.3f}mm')
-            self._screen._ws.klippy.gcode_script(f"SET_GCODE_OFFSET X_ADJUST={direction}{self.bs_delta} MOVE=1")
+            self._screen._ws.klippy.gcode_script(f"SET_GCODE_EOFFSET X_ADJUST={direction}{self.bs_delta} MOVE=1")
 
     def change_babystepping_y(self, widget, direction):
         if direction == "reset":
             self.labels['yoffset'].set_label('  0.00mm')
-            self._screen._ws.klippy.gcode_script("SET_GCODE_OFFSET Y=0 MOVE=1")
+            self._screen._ws.klippy.gcode_script("SET_GCODE_EOFFSET Y=0 MOVE=1")
         elif direction in ["+", "-"]:
             with contextlib.suppress(KeyError):
                 y_offset = float(self._printer.data["gcode_move"]["homing_origin"][1])
@@ -200,12 +200,12 @@ class FineTunePanel(ScreenPanel):
                 else:
                     y_offset -= float(self.bs_delta)
                 self.labels['yoffset'].set_label(f'  {y_offset:.3f}mm')
-            self._screen._ws.klippy.gcode_script(f"SET_GCODE_OFFSET Y_ADJUST={direction}{self.bs_delta} MOVE=1")
+            self._screen._ws.klippy.gcode_script(f"SET_GCODE_EOFFSET Y_ADJUST={direction}{self.bs_delta} MOVE=1")
 
     def change_babystepping_z(self, widget, direction):
         if direction == "reset":
             self.labels['zoffset'].set_label('  0.00mm')
-            self._screen._ws.klippy.gcode_script("SET_GCODE_OFFSET Z=0 MOVE=1")
+            self._screen._ws.klippy.gcode_script("SET_GCODE_EOFFSET Z=0 MOVE=1")
         elif direction in ["+", "-"]:
             with contextlib.suppress(KeyError):
                 z_offset = float(self._printer.data["gcode_move"]["homing_origin"][2])
@@ -214,7 +214,7 @@ class FineTunePanel(ScreenPanel):
                 else:
                     z_offset -= float(self.bs_delta)
                 self.labels['zoffset'].set_label(f'  {z_offset:.3f}mm')
-            self._screen._ws.klippy.gcode_script(f"SET_GCODE_OFFSET Z_ADJUST={direction}{self.bs_delta} MOVE=1")
+            self._screen._ws.klippy.gcode_script(f"SET_GCODE_EOFFSET Z_ADJUST={direction}{self.bs_delta} MOVE=1")
 
     def change_bs_delta(self, widget, bs):
         logging.info(f"### BabyStepping {bs}")
