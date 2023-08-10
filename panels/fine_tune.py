@@ -164,9 +164,9 @@ class FineTunePanel(ScreenPanel):
             if "homing_origin" in data["gcode_move"]:
                 self.labels['zoffset'].set_label(f'  {data["gcode_move"]["homing_origin"][2]:.3f}mm')
             if "offset_position" in data["gcode_move"]:
-                self.labels['xoffset'].set_label(f'  {data["gcode_move"]["e1_offset_position"][0]:.2f}mm')
+                self.labels['xoffset'].set_label(f'  {data["gcode_move"]["offset_position"][0]:.2f}mm')
             if "offset_position" in data["gcode_move"]:
-                self.labels['yoffset'].set_label(f'  {data["gcode_move"]["e1_offset_position"][1]:.2f}mm')
+                self.labels['yoffset'].set_label(f'  {data["gcode_move"]["offset_position"][1]:.2f}mm')
             if "extrude_factor" in data["gcode_move"]:
                 self.extrusion = round(float(data["gcode_move"]["extrude_factor"]) * 100)
                 self.labels['extrudefactor'].set_label(f"  {self.extrusion:3}%")
@@ -181,7 +181,7 @@ class FineTunePanel(ScreenPanel):
             self._screen._ws.klippy.gcode_script("SET_GCODE_EOFFSET X=0 MOVE=1")
         elif direction in ["+", "-"]:
             with contextlib.suppress(KeyError):
-                x_offset = float(self._printer.data["gcode_move"]["e1_offset_position"][0])
+                x_offset = float(self._printer.data["gcode_move"]["offset_position"][0])
                 if direction == "+":
                     x_offset += float(self.bs_delta)
                 else:
@@ -196,7 +196,7 @@ class FineTunePanel(ScreenPanel):
             self._screen._ws.klippy.gcode_script("SET_GCODE_EOFFSET Y=0 MOVE=1")
         elif direction in ["+", "-"]:
             with contextlib.suppress(KeyError):
-                y_offset = float(self._printer.data["gcode_move"]["e1_offset_position"][1])
+                y_offset = float(self._printer.data["gcode_move"]["offset_position"][1])
                 if direction == "+":
                     y_offset += float(self.bs_delta)
                 else:
