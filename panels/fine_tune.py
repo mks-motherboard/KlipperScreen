@@ -66,13 +66,13 @@ class FineTunePanel(ScreenPanel):
         grid = self._gtk.HomogeneousGrid()
         grid.set_row_homogeneous(False)
 
-        self.labels['z+'] = self._gtk.Button("arrow-right", "X+", "color2")
-        self.labels['z-'] = self._gtk.Button("arrow-left", "X-", "color2")
+        self.labels['x+'] = self._gtk.Button("arrow-right", "X+", "color2")
+        self.labels['x-'] = self._gtk.Button("arrow-left", "X-", "color2")
         self.labels['xoffset'] = self._gtk.Button("refresh", '  0.00' + _("mm"),
                                                   "color2", self.bts, Gtk.PositionType.LEFT, 1)
         
-        self.labels['z+'] = self._gtk.Button("arrow-up", "Y+", "color5")
-        self.labels['z-'] = self._gtk.Button("arrow-down", "Y-", "color5")
+        self.labels['y+'] = self._gtk.Button("arrow-up", "Y+", "color5")
+        self.labels['y-'] = self._gtk.Button("arrow-down", "Y-", "color5")
         self.labels['yoffset'] = self._gtk.Button("refresh", '  0.00' + _("mm"),
                                                   "color5", self.bts, Gtk.PositionType.LEFT, 1)
 
