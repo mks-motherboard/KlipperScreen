@@ -181,7 +181,7 @@ class FineTunePanel(ScreenPanel):
             self._screen._ws.klippy.gcode_script("SET_GCODE_EOFFSET X=0 MOVE=1")
         elif direction in ["+", "-"]:
             with contextlib.suppress(KeyError):
-                x_offset = float(self._printer.data["gcode_move"]["homing_origin"][0])
+                x_offset = float(self._printer.data["gcode_move"]["e1_offset_position"][0])
                 if direction == "+":
                     x_offset += float(self.bs_delta)
                 else:
@@ -196,7 +196,7 @@ class FineTunePanel(ScreenPanel):
             self._screen._ws.klippy.gcode_script("SET_GCODE_EOFFSET Y=0 MOVE=1")
         elif direction in ["+", "-"]:
             with contextlib.suppress(KeyError):
-                y_offset = float(self._printer.data["gcode_move"]["homing_origin"][1])
+                y_offset = float(self._printer.data["gcode_move"]["e1_offset_position"][1])
                 if direction == "+":
                     y_offset += float(self.bs_delta)
                 else:
