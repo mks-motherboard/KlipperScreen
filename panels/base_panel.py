@@ -27,6 +27,7 @@ class BasePanel(ScreenPanel):
             'printer_select': len(self._config.get_printers()) > 1,
         }
         self.current_extruder = None
+        self.current_extruder1 = None
         # Action bar buttons
         abscale = self.bts * 1.1
         self.control['back'] = self._gtk.Button('back', scale=abscale)
@@ -135,6 +136,11 @@ class BasePanel(ScreenPanel):
                 self.current_extruder = self._printer.get_stat("toolhead", "extruder")
                 if self.current_extruder and f"{self.current_extruder}_box" in self.labels:
                     self.control['temp_box'].add(self.labels[f"{self.current_extruder}_box"])
+                    n += 1
+
+                self.current_extruder1 = "extruder1"
+                if self.current_extruder1 and f"{self.current_extruder1}_box" in self.labels:
+                    self.control['temp_box'].add(self.labels[f"{self.current_extruder1}_box"])
                     n += 1
 
             if self._printer.has_heated_bed():
