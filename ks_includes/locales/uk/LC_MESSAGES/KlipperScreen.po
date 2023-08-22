@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: 2023-05-24 14:53-0300\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2023-07-02 16:32-0300\n"
-"PO-Revision-Date: 2023-05-24 22:02+0300\n"
+"PO-Revision-Date: 2023-08-22 18:07+0800\n"
 "Last-Translator: Andrii Komarovskyi\n"
 "Language-Team: Andrii Komarovskyi\n"
 "Language: uk\n"
@@ -17,7 +17,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
 "n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
-"X-Generator: Poedit 3.1\n"
+"X-Generator: Poedit 3.3.2\n"
 
 #, python-format
 msgid "%s will be updated to version"
@@ -256,6 +256,18 @@ msgstr "Швидкість потоку:"
 
 msgid "Font Size"
 msgstr "Розмір шрифту"
+
+msgid "Print Mode"
+msgstr "Print Mode"
+
+msgid "PRIMARY"
+msgstr "PRIMARY"
+
+msgid "COPY"
+msgstr "COPY"
+
+msgid "MIRROR"
+msgstr "MIRROR"
 
 msgid "Full Update"
 msgstr ""

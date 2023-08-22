@@ -11,7 +11,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: Poedit 3.2.1\n"
+"X-Generator: Poedit 3.3.2\n"
 
 #, python-format
 msgid "%s will be updated to version"
@@ -248,6 +248,18 @@ msgstr "유량:"
 
 msgid "Font Size"
 msgstr "글꼴 크기"
+
+msgid "Print Mode"
+msgstr "Print Mode"
+
+msgid "PRIMARY"
+msgstr "PRIMARY"
+
+msgid "COPY"
+msgstr "COPY"
+
+msgid "MIRROR"
+msgstr "MIRROR"
 
 msgid "Full Update"
 msgstr "전체 업데이트"

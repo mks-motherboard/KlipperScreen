@@ -265,6 +265,18 @@ msgstr "קצב זרימה"
 msgid "Font Size"
 msgstr "גודל טקסט"
 
+msgid "Print Mode"
+msgstr "Print Mode"
+
+msgid "PRIMARY"
+msgstr "PRIMARY"
+
+msgid "COPY"
+msgstr "COPY"
+
+msgid "MIRROR"
+msgstr "MIRROR"
+
 msgid "Full Update"
 msgstr "עדכון מלא"
 

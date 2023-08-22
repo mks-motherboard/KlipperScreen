@@ -254,6 +254,18 @@ msgstr ""
 msgid "Font Size"
 msgstr ""
 
+msgid "Print Mode"
+msgstr ""
+
+msgid "PRIMARY"
+msgstr ""
+
+msgid "COPY"
+msgstr ""
+
+msgid "MIRROR"
+msgstr ""
+
 msgid "Full Update"
 msgstr ""
 

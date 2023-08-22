@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: KlipperScreen\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2023-07-02 16:32-0300\n"
-"PO-Revision-Date: 2023-07-02 16:31-0300\n"
+"PO-Revision-Date: 2023-08-22 18:05+0800\n"
 "Last-Translator: alfrix\n"
 "Language-Team: \n"
 "Language: es\n"
@@ -16,7 +16,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-"X-Generator: Poedit 3.3.1\n"
+"X-Generator: Poedit 3.3.2\n"
 
 #, python-format
 msgid "%s will be updated to version"
@@ -253,6 +253,18 @@ msgstr "Flujo:"
 
 msgid "Font Size"
 msgstr "Tamaño del texto"
+
+msgid "Print Mode"
+msgstr "Print Mode"
+
+msgid "PRIMARY"
+msgstr "PRIMARY"
+
+msgid "COPY"
+msgstr "COPY"
+
+msgid "MIRROR"
+msgstr "MIRROR"
 
 msgid "Full Update"
 msgstr "Actualizar Todo"
