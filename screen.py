@@ -674,12 +674,6 @@ class KlipperScreen(Gtk.Window):
         self.printer_initializing(msg + "\n" + state, remove=True)
 
     def state_printing(self):
-        if self.gtk.print_mode_type == 'PRIMARY' :
-            self._ws.klippy.gcode_script("ACTIVATE_PRIMARY_MODE")
-        elif self.gtk.print_mode_type == 'COPY' :
-            self._ws.klippy.gcode_script("ACTIVATE_COPY_MODE")
-        elif self.gtk.print_mode_type == 'MIRROR' :
-            self._ws.klippy.gcode_script("ACTIVATE_MIRROR_MODE")
         self.close_screensaver()
         self.base_panel_show_all()
         for dialog in self.dialogs:

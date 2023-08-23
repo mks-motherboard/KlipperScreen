@@ -861,3 +861,9 @@ class JobStatusPanel(ScreenPanel):
         if msg is None:
             msg = " "
         self.labels['lcdmessage'].set_label(f"{msg}")
+        if self._gtk.print_mode_type == 'PRIMARY' :
+            self._screen._ws.klippy.gcode_script("ACTIVATE_PRIMARY_MODE")
+        elif self._gtk.print_mode_type == 'COPY' :
+            self._screen._ws.klippy.gcode_script("ACTIVATE_COPY_MODE")
+        elif self.gtk.print_mode_type == 'MIRROR' :
+            self._screen._ws.klippy.gcode_script("ACTIVATE_MIRROR_MODE")
