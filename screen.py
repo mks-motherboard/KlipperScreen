@@ -674,6 +674,7 @@ class KlipperScreen(Gtk.Window):
         self.printer_initializing(msg + "\n" + state, remove=True)
 
     def state_printing(self):
+        self.gtk.print_mode_mark = True
         self.close_screensaver()
         self.base_panel_show_all()
         for dialog in self.dialogs:
