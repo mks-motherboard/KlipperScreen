@@ -80,6 +80,8 @@ class FineTunePanel(ScreenPanel):
         self.labels['z-'] = self._gtk.Button("z-closer", "Z-", "color1")
         self.labels['zoffset'] = self._gtk.Button("refresh", '  0.00' + _("mm"),
                                                   "color1", self.bts, Gtk.PositionType.LEFT, 1)
+        self.labels['eoffset'] = self._gtk.Button("refresh", '  0.00' + _("mm"),
+                                                  "color1", self.bts, Gtk.PositionType.LEFT, 1)
         self.labels['speed+'] = self._gtk.Button("speed+", _("Speed +"), "color3")
         self.labels['speed-'] = self._gtk.Button("speed-", _("Speed -"), "color3")
         self.labels['speedfactor'] = self._gtk.Button("refresh", "  100%",
@@ -93,6 +95,7 @@ class FineTunePanel(ScreenPanel):
             grid.attach(self.labels['z+'], 0, 0, 1, 1)
             grid.attach(self.labels['z-'], 1, 0, 1, 1)
             grid.attach(self.labels['zoffset'], 2, 0, 1, 1)
+            grid.attach(self.labels['eoffset'], 3, 0, 1, 1)
 
             grid.attach(self.labels['x+'], 0, 1, 1, 1)
             grid.attach(self.labels['x-'], 1, 1, 1, 1)
@@ -119,11 +122,12 @@ class FineTunePanel(ScreenPanel):
             grid.attach(self.labels['yoffset'], 1, 0, 1, 1)
             grid.attach(self.labels['y+'], 1, 1, 1, 1)
             grid.attach(self.labels['y-'], 1, 2, 1, 1)
+            grid.attach(bsgrid, 0, 3, 2, 1)
 
             grid.attach(self.labels['zoffset'], 2, 0, 1, 1)
             grid.attach(self.labels['z+'], 2, 1, 1, 1)
             grid.attach(self.labels['z-'], 2, 2, 1, 1)
-            grid.attach(bsgrid, 0, 3, 3, 1)
+            grid.attach(self.labels['eoffset'], 2, 3, 1, 1)
 
             grid.attach(self.labels['speedfactor'], 3, 0, 1, 1)
             grid.attach(self.labels['speed+'], 3, 1, 1, 1)
@@ -144,6 +148,7 @@ class FineTunePanel(ScreenPanel):
 
         self.labels['z+'].connect("clicked", self.change_babystepping_z, "+")
         self.labels['zoffset'].connect("clicked", self.change_babystepping_z, "reset")
+        self.labels['eoffset'].connect("clicked", self.change_babystepping_e, "reset")
         self.labels['z-'].connect("clicked", self.change_babystepping_z, "-")
 
         self.labels['speed+'].connect("clicked", self.change_speed, "+")
@@ -161,8 +166,10 @@ class FineTunePanel(ScreenPanel):
             return
 
         if "gcode_move" in data:
-            if "homing_origin" in data["gcode_move"]:
-                self.labels['zoffset'].set_label(f'  {data["gcode_move"]["homing_origin"][2]:.3f}mm')
+            if "offset_position" in data["gcode_move"]:
+                self.labels['zoffset'].set_label(f'  {data["gcode_move"]["offset_position"][3]:.3f}mm')
+            if "offset_position" in data["gcode_move"]:
+                self.labels['eoffset'].set_label(f'  {data["gcode_move"]["offset_position"][2]:.3f}mm')
             if "offset_position" in data["gcode_move"]:
                 self.labels['xoffset'].set_label(f'  {data["gcode_move"]["offset_position"][0]:.2f}mm')
             if "offset_position" in data["gcode_move"]:
@@ -211,12 +218,27 @@ class FineTunePanel(ScreenPanel):
             self._screen._ws.klippy.gcode_script("SET_GCODE_OFFSET Z=0 MOVE=1")
         elif direction in ["+", "-"]:
             with contextlib.suppress(KeyError):
-                z_offset = float(self._printer.data["gcode_move"]["homing_origin"][2])
+                z_offset = float(self._printer.data["gcode_move"]["offset_position"][3])
                 if direction == "+":
                     z_offset += float(self.bs_delta)
                 else:
                     z_offset -= float(self.bs_delta)
                 self.labels['zoffset'].set_label(f'  {z_offset:.3f}mm')
+            self._screen._ws.klippy.gcode_script(f"SET_GCODE_OFFSET Z_ADJUST={direction}{self.bs_delta} MOVE=1")
+
+    def change_babystepping_e(self, widget, direction):
+        self.set_fine_tuning(True)
+        if direction == "reset":
+            self.labels['eoffset'].set_label('  0.00mm')
+            self._screen._ws.klippy.gcode_script("SET_GCODE_OFFSET Z=0 MOVE=1")
+        elif direction in ["+", "-"]:
+            with contextlib.suppress(KeyError):
+                e_offset = float(self._printer.data["gcode_move"]["offset_position"][2])
+                if direction == "+":
+                    e_offset += float(self.bs_delta)
+                else:
+                    e_offset -= float(self.bs_delta)
+                self.labels['eoffset'].set_label(f'  {e_offset:.3f}mm')
             self._screen._ws.klippy.gcode_script(f"SET_GCODE_OFFSET Z_ADJUST={direction}{self.bs_delta} MOVE=1")
 
     def change_bs_delta(self, widget, bs):
