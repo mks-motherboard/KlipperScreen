@@ -248,13 +248,13 @@ class BasePanel(ScreenPanel):
                             name = f"{name[:1].upper()}: "
                     self.labels[device].set_label(f"{name}{int(temp)}°")
 
-        with contextlib.suppress(Exception):
-            if data["toolhead"]["extruder"] != self.current_extruder:
-                self.control['temp_box'].remove(self.labels[f"{self.current_extruder}_box"])
-                self.current_extruder = data["toolhead"]["extruder"]
-                self.control['temp_box'].pack_start(self.labels[f"{self.current_extruder}_box"], True, True, 3)
-                self.control['temp_box'].reorder_child(self.labels[f"{self.current_extruder}_box"], 0)
-                self.control['temp_box'].show_all()
+#        with contextlib.suppress(Exception):
+#            if data["toolhead"]["extruder"] != self.current_extruder:
+#                self.control['temp_box'].remove(self.labels[f"{self.current_extruder}_box"])
+#                self.current_extruder = data["toolhead"]["extruder"]
+#                self.control['temp_box'].pack_start(self.labels[f"{self.current_extruder}_box"], True, True, 3)
+#                self.control['temp_box'].reorder_child(self.labels[f"{self.current_extruder}_box"], 0)
+#                self.control['temp_box'].show_all()
 
         return False
 
