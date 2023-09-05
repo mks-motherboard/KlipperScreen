@@ -138,10 +138,11 @@ class BasePanel(ScreenPanel):
                     self.control['temp_box'].add(self.labels[f"{self.current_extruder}_box"])
                     n += 1
 
-                self.current_extruder1 = "extruder1"
-                if self.current_extruder1 and f"{self.current_extruder1}_box" in self.labels:
-                    self.control['temp_box'].add(self.labels[f"{self.current_extruder1}_box"])
-                    n += 1
+                if self._printer.config_section_exists("extruder1"):
+                    self.current_extruder1 = "extruder1"
+                    if self.current_extruder1 and f"{self.current_extruder1}_box" in self.labels:
+                        self.control['temp_box'].add(self.labels[f"{self.current_extruder1}_box"])
+                        n += 1
 
             if self._printer.has_heated_bed():
                 self.control['temp_box'].add(self.labels['heater_bed_box'])

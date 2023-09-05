@@ -66,22 +66,25 @@ class FineTunePanel(ScreenPanel):
         grid = self._gtk.HomogeneousGrid()
         grid.set_row_homogeneous(False)
 
-        self.labels['x+'] = self._gtk.Button("arrow-right", "X+", "color2")
-        self.labels['x-'] = self._gtk.Button("arrow-left", "X-", "color2")
-        self.labels['xoffset'] = self._gtk.Button("refresh", '  0.00' + _("mm"),
-                                                  "color2", self.bts, Gtk.PositionType.LEFT, 1)
-        
-        self.labels['y+'] = self._gtk.Button("arrow-up", "Y+", "color5")
-        self.labels['y-'] = self._gtk.Button("arrow-down", "Y-", "color5")
-        self.labels['yoffset'] = self._gtk.Button("refresh", '  0.00' + _("mm"),
-                                                  "color5", self.bts, Gtk.PositionType.LEFT, 1)
+        if self._printer.config_section_exists("extruder1"):
+            self.labels['x+'] = self._gtk.Button("arrow-right", "X+", "color2")
+            self.labels['x-'] = self._gtk.Button("arrow-left", "X-", "color2")
+            self.labels['xoffset'] = self._gtk.Button("refresh", '  0.00' + _("mm"),
+                                                    "color2", self.bts, Gtk.PositionType.LEFT, 1)
+            
+            self.labels['y+'] = self._gtk.Button("arrow-up", "Y+", "color5")
+            self.labels['y-'] = self._gtk.Button("arrow-down", "Y-", "color5")
+            self.labels['yoffset'] = self._gtk.Button("refresh", '  0.00' + _("mm"),
+                                                    "color5", self.bts, Gtk.PositionType.LEFT, 1)
 
         self.labels['z+'] = self._gtk.Button("z-farther", "Z+", "color1")
         self.labels['z-'] = self._gtk.Button("z-closer", "Z-", "color1")
         self.labels['zoffset'] = self._gtk.Button("refresh", '  0.00' + _("mm"),
                                                   "color1", self.bts, Gtk.PositionType.LEFT, 1)
-        self.labels['eoffset'] = self._gtk.Button("refresh", '  0.00' + _("mm"),
-                                                  "color1", self.bts, Gtk.PositionType.LEFT, 1)
+        
+        if self._printer.config_section_exists("extruder1"):        
+            self.labels['eoffset'] = self._gtk.Button("refresh", '  0.00' + _("mm"),
+                                                    "color1", self.bts, Gtk.PositionType.LEFT, 1)
         self.labels['speed+'] = self._gtk.Button("speed+", _("Speed +"), "color3")
         self.labels['speed-'] = self._gtk.Button("speed-", _("Speed -"), "color3")
         self.labels['speedfactor'] = self._gtk.Button("refresh", "  100%",
@@ -91,64 +94,91 @@ class FineTunePanel(ScreenPanel):
         self.labels['extrude-'] = self._gtk.Button("flow-", _("Extrusion -"), "color4")
         self.labels['extrudefactor'] = self._gtk.Button("refresh", "  100%",
                                                         "color4", self.bts, Gtk.PositionType.LEFT, 1)
-        if self._screen.vertical_mode:
-            grid.attach(self.labels['z+'], 0, 0, 1, 1)
-            grid.attach(self.labels['z-'], 1, 0, 1, 1)
-            grid.attach(self.labels['zoffset'], 2, 0, 1, 1)
-            grid.attach(self.labels['eoffset'], 3, 0, 1, 1)
+        if self._printer.config_section_exists("extruder1"):
+            if self._screen.vertical_mode:
+                grid.attach(self.labels['z+'], 0, 0, 1, 1)
+                grid.attach(self.labels['z-'], 1, 0, 1, 1)
+                grid.attach(self.labels['zoffset'], 2, 0, 1, 1)
+                grid.attach(self.labels['eoffset'], 3, 0, 1, 1)
 
-            grid.attach(self.labels['x+'], 0, 1, 1, 1)
-            grid.attach(self.labels['x-'], 1, 1, 1, 1)
-            grid.attach(self.labels['xoffset'], 2, 1, 1, 1)
+                grid.attach(self.labels['x+'], 0, 1, 1, 1)
+                grid.attach(self.labels['x-'], 1, 1, 1, 1)
+                grid.attach(self.labels['xoffset'], 2, 1, 1, 1)
 
-            grid.attach(self.labels['y+'], 0, 2, 1, 1)
-            grid.attach(self.labels['y-'], 1, 2, 1, 1)
-            grid.attach(self.labels['yoffset'], 2, 2, 1, 1)
-            grid.attach(bsgrid, 0, 3, 3, 1)
+                grid.attach(self.labels['y+'], 0, 2, 1, 1)
+                grid.attach(self.labels['y-'], 1, 2, 1, 1)
+                grid.attach(self.labels['yoffset'], 2, 2, 1, 1)
+                grid.attach(bsgrid, 0, 3, 3, 1)
 
-            grid.attach(self.labels['speed-'], 0, 4, 1, 1)
-            grid.attach(self.labels['speed+'], 1, 4, 1, 1)
-            grid.attach(self.labels['speedfactor'], 2, 4, 1, 1)
+                grid.attach(self.labels['speed-'], 0, 4, 1, 1)
+                grid.attach(self.labels['speed+'], 1, 4, 1, 1)
+                grid.attach(self.labels['speedfactor'], 2, 4, 1, 1)
 
-            grid.attach(self.labels['extrude-'], 0, 5, 1, 1)
-            grid.attach(self.labels['extrude+'], 1, 5, 1, 1)
-            grid.attach(self.labels['extrudefactor'], 2, 5, 1, 1)
-            grid.attach(deltgrid, 0, 6, 3, 1)
+                grid.attach(self.labels['extrude-'], 0, 5, 1, 1)
+                grid.attach(self.labels['extrude+'], 1, 5, 1, 1)
+                grid.attach(self.labels['extrudefactor'], 2, 5, 1, 1)
+                grid.attach(deltgrid, 0, 6, 3, 1)
+            else:
+                grid.attach(self.labels['xoffset'], 0, 0, 1, 1)
+                grid.attach(self.labels['x+'], 0, 1, 1, 1)
+                grid.attach(self.labels['x-'], 0, 2, 1, 1)
+
+                grid.attach(self.labels['yoffset'], 1, 0, 1, 1)
+                grid.attach(self.labels['y+'], 1, 1, 1, 1)
+                grid.attach(self.labels['y-'], 1, 2, 1, 1)
+                grid.attach(bsgrid, 0, 3, 2, 1)
+
+                grid.attach(self.labels['zoffset'], 2, 0, 1, 1)
+                grid.attach(self.labels['z+'], 2, 1, 1, 1)
+                grid.attach(self.labels['z-'], 2, 2, 1, 1)
+                grid.attach(self.labels['eoffset'], 2, 3, 1, 1)
+
+                grid.attach(self.labels['speedfactor'], 3, 0, 1, 1)
+                grid.attach(self.labels['speed+'], 3, 1, 1, 1)
+                grid.attach(self.labels['speed-'], 3, 2, 1, 1)
+
+                grid.attach(self.labels['extrudefactor'], 4, 0, 1, 1)
+                grid.attach(self.labels['extrude+'], 4, 1, 1, 1)
+                grid.attach(self.labels['extrude-'], 4, 2, 1, 1)
+                grid.attach(deltgrid, 3, 3, 2, 1)
+
+            self.labels['x+'].connect("clicked", self.change_babystepping_x, "+")
+            self.labels['xoffset'].connect("clicked", self.change_babystepping_x, "reset")
+            self.labels['x-'].connect("clicked", self.change_babystepping_x, "-")
+
+            self.labels['y+'].connect("clicked", self.change_babystepping_y, "+")
+            self.labels['yoffset'].connect("clicked", self.change_babystepping_y, "reset")
+            self.labels['y-'].connect("clicked", self.change_babystepping_y, "-")
         else:
-            grid.attach(self.labels['xoffset'], 0, 0, 1, 1)
-            grid.attach(self.labels['x+'], 0, 1, 1, 1)
-            grid.attach(self.labels['x-'], 0, 2, 1, 1)
-
-            grid.attach(self.labels['yoffset'], 1, 0, 1, 1)
-            grid.attach(self.labels['y+'], 1, 1, 1, 1)
-            grid.attach(self.labels['y-'], 1, 2, 1, 1)
-            grid.attach(bsgrid, 0, 3, 2, 1)
-
-            grid.attach(self.labels['zoffset'], 2, 0, 1, 1)
-            grid.attach(self.labels['z+'], 2, 1, 1, 1)
-            grid.attach(self.labels['z-'], 2, 2, 1, 1)
-            grid.attach(self.labels['eoffset'], 2, 3, 1, 1)
-
-            grid.attach(self.labels['speedfactor'], 3, 0, 1, 1)
-            grid.attach(self.labels['speed+'], 3, 1, 1, 1)
-            grid.attach(self.labels['speed-'], 3, 2, 1, 1)
-
-            grid.attach(self.labels['extrudefactor'], 4, 0, 1, 1)
-            grid.attach(self.labels['extrude+'], 4, 1, 1, 1)
-            grid.attach(self.labels['extrude-'], 4, 2, 1, 1)
-            grid.attach(deltgrid, 3, 3, 2, 1)
-
-        self.labels['x+'].connect("clicked", self.change_babystepping_x, "+")
-        self.labels['xoffset'].connect("clicked", self.change_babystepping_x, "reset")
-        self.labels['x-'].connect("clicked", self.change_babystepping_x, "-")
-
-        self.labels['y+'].connect("clicked", self.change_babystepping_y, "+")
-        self.labels['yoffset'].connect("clicked", self.change_babystepping_y, "reset")
-        self.labels['y-'].connect("clicked", self.change_babystepping_y, "-")
+            if self._screen.vertical_mode:
+                grid.attach(self.labels['z+'], 0, 0, 1, 1)
+                grid.attach(self.labels['z-'], 1, 0, 1, 1)
+                grid.attach(self.labels['zoffset'], 2, 0, 1, 1)
+                grid.attach(bsgrid, 0, 1, 3, 1)
+                grid.attach(self.labels['speed-'], 0, 2, 1, 1)
+                grid.attach(self.labels['speed+'], 1, 2, 1, 1)
+                grid.attach(self.labels['speedfactor'], 2, 2, 1, 1)
+                grid.attach(self.labels['extrude-'], 0, 3, 1, 1)
+                grid.attach(self.labels['extrude+'], 1, 3, 1, 1)
+                grid.attach(self.labels['extrudefactor'], 2, 3, 1, 1)
+                grid.attach(deltgrid, 0, 4, 3, 1)
+            else:
+                grid.attach(self.labels['zoffset'], 0, 0, 1, 1)
+                grid.attach(self.labels['z+'], 0, 1, 1, 1)
+                grid.attach(self.labels['z-'], 0, 2, 1, 1)
+                grid.attach(bsgrid, 0, 3, 1, 1)
+                grid.attach(self.labels['speedfactor'], 1, 0, 1, 1)
+                grid.attach(self.labels['speed+'], 1, 1, 1, 1)
+                grid.attach(self.labels['speed-'], 1, 2, 1, 1)
+                grid.attach(self.labels['extrudefactor'], 2, 0, 1, 1)
+                grid.attach(self.labels['extrude+'], 2, 1, 1, 1)
+                grid.attach(self.labels['extrude-'], 2, 2, 1, 1)
+                grid.attach(deltgrid, 1, 3, 2, 1)
 
         self.labels['z+'].connect("clicked", self.change_babystepping_z, "+")
         self.labels['zoffset'].connect("clicked", self.change_babystepping_z, "reset")
-        self.labels['eoffset'].connect("clicked", self.change_babystepping_e, "reset")
+        if self._printer.config_section_exists("extruder1"):
+            self.labels['eoffset'].connect("clicked", self.change_babystepping_e, "reset")
         self.labels['z-'].connect("clicked", self.change_babystepping_z, "-")
 
         self.labels['speed+'].connect("clicked", self.change_speed, "+")
@@ -168,12 +198,15 @@ class FineTunePanel(ScreenPanel):
         if "gcode_move" in data:
             if "offset_position" in data["gcode_move"]:
                 self.labels['zoffset'].set_label(f'  {data["gcode_move"]["offset_position"][3]:.3f}mm')
-            if "offset_position" in data["gcode_move"]:
-                self.labels['eoffset'].set_label(f'  {data["gcode_move"]["offset_position"][2]:.3f}mm')
-            if "offset_position" in data["gcode_move"]:
-                self.labels['xoffset'].set_label(f'  {data["gcode_move"]["offset_position"][0]:.2f}mm')
-            if "offset_position" in data["gcode_move"]:
-                self.labels['yoffset'].set_label(f'  {data["gcode_move"]["offset_position"][1]:.2f}mm')
+
+            if self._printer.config_section_exists("extruder1"):
+                if "offset_position" in data["gcode_move"]:
+                    self.labels['eoffset'].set_label(f'  {data["gcode_move"]["offset_position"][2]:.3f}mm')
+                if "offset_position" in data["gcode_move"]:
+                    self.labels['xoffset'].set_label(f'  {data["gcode_move"]["offset_position"][0]:.2f}mm')
+                if "offset_position" in data["gcode_move"]:
+                    self.labels['yoffset'].set_label(f'  {data["gcode_move"]["offset_position"][1]:.2f}mm')
+
             if "extrude_factor" in data["gcode_move"]:
                 self.extrusion = round(float(data["gcode_move"]["extrude_factor"]) * 100)
                 self.labels['extrudefactor'].set_label(f"  {self.extrusion:3}%")

@@ -21,26 +21,39 @@ class MovePanel(ScreenPanel):
         super().__init__(screen, title)
         self.settings = {}
         self.menu = ['move_menu']
-        self.buttons = {
-            'x+': self._gtk.Button("arrow-right", "X+", "color1"),
-            'x-': self._gtk.Button("arrow-left", "X-", "color1"),
-            'y+': self._gtk.Button("arrow-up", "Y+", "color2"),
-            'y-': self._gtk.Button("arrow-down", "Y-", "color2"),
-            'z+': self._gtk.Button("z-farther", "Z+", "color3"),
-            'z-': self._gtk.Button("z-closer", "Z-", "color3"),
-            'home': self._gtk.Button("home", _("Home"), "color4"),
-            'motors_off': self._gtk.Button("motor-off", _("Disable Motors"), "color4"),
-            'e1': self._gtk.Button("extruder-1", "E1", "color5"),
-            'e2': self._gtk.Button("extruder-2", "E2", "color5"),
-        }
+        if self._printer.config_section_exists("extruder1"):
+            self.buttons = {
+                'x+': self._gtk.Button("arrow-right", "X+", "color1"),
+                'x-': self._gtk.Button("arrow-left", "X-", "color1"),
+                'y+': self._gtk.Button("arrow-up", "Y+", "color2"),
+                'y-': self._gtk.Button("arrow-down", "Y-", "color2"),
+                'z+': self._gtk.Button("z-farther", "Z+", "color3"),
+                'z-': self._gtk.Button("z-closer", "Z-", "color3"),
+                'home': self._gtk.Button("home", _("Home"), "color4"),
+                'motors_off': self._gtk.Button("motor-off", _("Disable Motors"), "color4"),
+                'e1': self._gtk.Button("extruder-1", "E1", "color5"),
+                'e2': self._gtk.Button("extruder-2", "E2", "color5"),
+            }
+        else:
+            self.buttons = {
+                'x+': self._gtk.Button("arrow-right", "X+", "color1"),
+                'x-': self._gtk.Button("arrow-left", "X-", "color1"),
+                'y+': self._gtk.Button("arrow-up", "Y+", "color2"),
+                'y-': self._gtk.Button("arrow-down", "Y-", "color2"),
+                'z+': self._gtk.Button("z-farther", "Z+", "color3"),
+                'z-': self._gtk.Button("z-closer", "Z-", "color3"),
+                'home': self._gtk.Button("home", _("Home"), "color4"),
+                'motors_off': self._gtk.Button("motor-off", _("Disable Motors"), "color4"),
+            }
         self.buttons['x+'].connect("clicked", self.move, "X", "+")
         self.buttons['x-'].connect("clicked", self.move, "X", "-")
         self.buttons['y+'].connect("clicked", self.move, "Y", "+")
         self.buttons['y-'].connect("clicked", self.move, "Y", "-")
         self.buttons['z+'].connect("clicked", self.move, "Z", "+")
         self.buttons['z-'].connect("clicked", self.move, "Z", "-")
-        self.buttons['e1'].connect("clicked", self.choice_E1)
-        self.buttons['e2'].connect("clicked", self.choice_E2)
+        if self._printer.config_section_exists("extruder1"):
+            self.buttons['e1'].connect("clicked", self.choice_E1)
+            self.buttons['e2'].connect("clicked", self.choice_E2)
         self.buttons['home'].connect("clicked", self.home)
         script = {"script": "M18"}
         self.buttons['motors_off'].connect("clicked", self._screen._confirm_send_action,
@@ -61,8 +74,9 @@ class MovePanel(ScreenPanel):
                 grid.attach(self.buttons['z-'], 2, 2, 1, 1)
             grid.attach(self.buttons['y+'], 1, 0, 1, 1)
             grid.attach(self.buttons['y-'], 1, 1, 1, 1)
-            grid.attach(self.buttons['e1'], 3, 0, 1, 1)
-            grid.attach(self.buttons['e2'], 3, 1, 1, 1)
+            if self._printer.config_section_exists("extruder1"):
+                grid.attach(self.buttons['e1'], 3, 0, 1, 1)
+                grid.attach(self.buttons['e2'], 3, 1, 1, 1)
 
         else:
             if self._screen.lang_ltr:
@@ -75,8 +89,9 @@ class MovePanel(ScreenPanel):
             grid.attach(self.buttons['y-'], 1, 1, 1, 1)
             grid.attach(self.buttons['z+'], 3, 0, 1, 1)
             grid.attach(self.buttons['z-'], 3, 1, 1, 1)
-            grid.attach(self.buttons['e1'], 4, 0, 1, 1)
-            grid.attach(self.buttons['e2'], 4, 1, 1, 1)
+            if self._printer.config_section_exists("extruder1"):
+                grid.attach(self.buttons['e1'], 4, 0, 1, 1)
+                grid.attach(self.buttons['e2'], 4, 1, 1, 1)
 
         grid.attach(self.buttons['home'], 0, 0, 1, 1)
         grid.attach(self.buttons['motors_off'], 2, 0, 1, 1)
