@@ -286,7 +286,7 @@ class KlipperScreen(Gtk.Window):
                 self.panels_reinit = list(self.panels)
             elif remove == 1:
                 self._remove_current_panel(pop)
-            if panel_name not in self.panels:
+            if panel_name not in self.panels or panel_name == 'offset_control':
                 try:
                     self.panels[panel_name] = self._load_panel(panel_type, self, title, **kwargs)
                 except Exception as e:
