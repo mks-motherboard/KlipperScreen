@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: KlipperScreen\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2023-07-02 16:32-0300\n"
-"PO-Revision-Date: 2023-08-22 16:43+0800\n"
+"PO-Revision-Date: 2023-09-21 15:15+0800\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "Language: zh_CN\n"
@@ -457,6 +457,12 @@ msgstr "从不"
 
 msgid "New"
 msgstr "新的值"
+
+msgid "Next"
+msgstr "下一个"
+
+msgid "Offset"
+msgstr "偏移量"
 
 msgid ""
 "Not supported for auto-detection, it needs to be configured in klipperscreen."

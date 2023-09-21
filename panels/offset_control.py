@@ -59,9 +59,9 @@ class OffsetPanel(ScreenPanel):
         self.labels['zoffset'] = self._gtk.Button("refresh", '  0.00' + ("mm"),
                                                   "color1", self.bts, Gtk.PositionType.LEFT, 1)
 
-        self.labels['next'] = self._gtk.Button("arrow-right", "Next", "color3")
-        self.labels['finish'] = self._gtk.Button("complete", "Finish", "color3")
-        self.labels['clear'] = self._gtk.Button("cancel", "Clear", "color3")
+        self.labels['next'] = self._gtk.Button("arrow-right", _("Next"), "color3")
+        self.labels['finish'] = self._gtk.Button("complete", _("Finish"), "color3")
+        self.labels['clear'] = self._gtk.Button("cancel", _("Clear"), "color3")
 
         self.labels['x+'].connect("clicked", self.X_offset_adjustment, "+")
         self.labels['xoffset'].connect("clicked", self.X_offset_adjustment, "reset")
