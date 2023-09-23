@@ -71,9 +71,9 @@ class OffsetPanel(ScreenPanel):
         self.labels['yoffset'].connect("clicked", self.Y_offset_adjustment, "reset")
         self.labels['y-'].connect("clicked", self.Y_offset_adjustment, "-")
 
-        self.labels['x+'].connect("clicked", self.Z_offset_adjustment, "+")
-        self.labels['xoffset'].connect("clicked", self.Z_offset_adjustment, "reset")
-        self.labels['x-'].connect("clicked", self.Z_offset_adjustment, "-")
+        self.labels['z+'].connect("clicked", self.Z_offset_adjustment, "+")
+        self.labels['zoffset'].connect("clicked", self.Z_offset_adjustment, "reset")
+        self.labels['z-'].connect("clicked", self.Z_offset_adjustment, "-")
 
         self.labels['next'].connect("clicked", self.send_next_offset)
         self.labels['finish'].connect("clicked", self.send_save_offset)
