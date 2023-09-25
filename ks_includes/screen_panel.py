@@ -36,13 +36,6 @@ class ScreenPanel:
 
         self.update_dialog = None
 
-    def get_fine_tuning(self):
-        return ScreenPanel.Fine_tuning_mark
-
-    def set_fine_tuning(self, title):
-        ScreenPanel.Fine_tuning_mark = title
-
-
     def _autoscroll(self, scroll, *args):
         adj = scroll.get_vadjustment()
         adj.set_value(adj.get_upper() - adj.get_page_size())
