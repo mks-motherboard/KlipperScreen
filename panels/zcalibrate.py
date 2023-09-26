@@ -135,7 +135,8 @@ class ZCalibratePanel(ScreenPanel):
         if self._printer.get_stat("toolhead", "homed_axes") != "xyz":
             self._screen._ws.klippy.gcode_script(KlippyGcodes.HOME)
 
-        self._screen._ws.klippy.gcode_script(KlippyGcodes.SECURE_LOCATION)
+        self._screen._ws.klippy.gcode_script("G0 Z20 F1000")
+        self._screen._ws.klippy.gcode_script("G0 X0 Y0 F1000")
 
         if method == "probe":
             self._move_to_position()
