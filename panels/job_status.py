@@ -744,8 +744,8 @@ class JobStatusPanel(ScreenPanel):
             self.enable_button("resume", "cancel")
             self.can_close = False
         else:
-            offset = self._printer.get_stat("gcode_move", "homing_origin")
-            self.zoffset = float(offset[2]) if offset else 0
+            offset = self._printer.get_stat("gcode_move", "offset_position")
+            self.zoffset = float(offset[3]) if offset else 0
             if self.zoffset != 0:
                 endstop = (self._printer.config_section_exists("stepper_z") and
                            not self._printer.get_config_section("stepper_z")['endstop_pin'].startswith("probe"))
