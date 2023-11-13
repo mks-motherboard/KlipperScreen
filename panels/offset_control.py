@@ -232,32 +232,34 @@ class OffsetPanel(ScreenPanel):
                 return
         self._screen._ws.klippy.gcode_script("M83")
         self._screen._ws.klippy.gcode_script("T0")
-        for i in range(3):
+        self._screen._ws.klippy.gcode_script("G1 E10 F300")
+        for i in range(1):
             self._screen._ws.klippy.gcode_script(
-                f"G0 X{self.probe_points[Current_point][0] - 10} Y{self.probe_points[Current_point][1]} F3000")
+                f"G0 X{self.probe_points[Current_point][0] - 20} Y{self.probe_points[Current_point][1]} F1000")
             self._screen._ws.klippy.gcode_script(
-                f"G1 X{self.probe_points[Current_point][0]} Y{self.probe_points[Current_point][1]} E1 F3000")
+                f"G1 X{self.probe_points[Current_point][0]} Y{self.probe_points[Current_point][1]} E2 F1000")
             self._screen._ws.klippy.gcode_script(
-                f"G1 X{self.probe_points[Current_point][0]} Y{self.probe_points[Current_point][1] + 10} E1 F3000")
+                f"G1 X{self.probe_points[Current_point][0]} Y{self.probe_points[Current_point][1] + 20} E2 F1000")
 
             self._screen._ws.klippy.gcode_script(
-                f"G1 X{self.probe_points[Current_point][0]} Y{self.probe_points[Current_point][1]} E1 F3000")
+                f"G1 X{self.probe_points[Current_point][0]} Y{self.probe_points[Current_point][1]} E2 F1000")
             self._screen._ws.klippy.gcode_script(
-                f"G1 X{self.probe_points[Current_point][0] - 10} Y{self.probe_points[Current_point][1]} E1 F3000")
+                f"G1 X{self.probe_points[Current_point][0] - 20} Y{self.probe_points[Current_point][1]} E2 F1000")
 
         self._screen._ws.klippy.gcode_script("T1")
-        for i in range(3):
+        self._screen._ws.klippy.gcode_script("G1 E10 F300")
+        for i in range(1):
             self._screen._ws.klippy.gcode_script(
-                f"G0 X{self.probe_points[Current_point][0] + 10} Y{self.probe_points[Current_point][1]} F3000")
+                f"G0 X{self.probe_points[Current_point][0] + 20} Y{self.probe_points[Current_point][1]} F1000")
             self._screen._ws.klippy.gcode_script(
-                f"G1 X{self.probe_points[Current_point][0]} Y{self.probe_points[Current_point][1]} E1 F3000")
+                f"G1 X{self.probe_points[Current_point][0]} Y{self.probe_points[Current_point][1]} E2 F1000")
             self._screen._ws.klippy.gcode_script(
-                f"G1 X{self.probe_points[Current_point][0]} Y{self.probe_points[Current_point][1] - 10} E1 F3000")
+                f"G1 X{self.probe_points[Current_point][0]} Y{self.probe_points[Current_point][1] - 20} E2 F1000")
 
             self._screen._ws.klippy.gcode_script(
-                f"G1 X{self.probe_points[Current_point][0]} Y{self.probe_points[Current_point][1]} E1 F3000")
+                f"G1 X{self.probe_points[Current_point][0]} Y{self.probe_points[Current_point][1]} E2 F1000")
             self._screen._ws.klippy.gcode_script(
-                f"G1 X{self.probe_points[Current_point][0] + 10} Y{self.probe_points[Current_point][1]} E1 F3000")
+                f"G1 X{self.probe_points[Current_point][0] + 20} Y{self.probe_points[Current_point][1]} E2 F1000")
 
         self._screen._ws.klippy.gcode_script("T0")
 
