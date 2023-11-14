@@ -142,12 +142,16 @@ class OffsetPanel(ScreenPanel):
         self._screen._ws.klippy.gcode_script("G28")
         self._screen._ws.klippy.gcode_script("M104 T0 S200")
         self._screen._ws.klippy.gcode_script("M104 T1 S200")
+        self._screen._ws.klippy.gcode_script("M140 S70")
 
     def update_graph(self, widget=None, profile=None):
         self.labels['map'].update_bm(self.offset_bm)
         self.labels['map'].queue_draw()
 
     def back(self):
+        self._screen._ws.klippy.gcode_script("M104 T0 S0")
+        self._screen._ws.klippy.gcode_script("M104 T1 S0")
+        self._screen._ws.klippy.gcode_script("M140 S0")
         if self.show_create is True:
             self.remove_create()
             return True
@@ -224,18 +228,22 @@ class OffsetPanel(ScreenPanel):
     def send_next_offset(self, widget):
         global Current_point
         if self._printer.get_dev_stat('extruder', "temperature") < 195:
-            self._screen.show_popup_message(_("The temperature is below 200"))
+            self._screen.show_popup_message(_("Nozzle 1 temperature below 200℃"))
             return
         if self._printer.config_section_exists("extruder1"):
             if self._printer.get_dev_stat('extruder1', "temperature") < 195:
-                self._screen.show_popup_message(_("The temperature is below 200"))
+                self._screen.show_popup_message(_("Nozzle 1 temperature below 200℃"))
+                return
+        if self._printer.config_section_exists("heater_bed"):
+            if self._printer.get_dev_stat('heater_bed', "temperature") < 65:
+                self._screen.show_popup_message(_("Hot bed temperature below 70℃"))
                 return
         self._screen._ws.klippy.gcode_script("M83")
         self._screen._ws.klippy.gcode_script("T0")
-        self._screen._ws.klippy.gcode_script("G1 E10 F300")
+        self._screen._ws.klippy.gcode_script("G1 E2 F300")
         for i in range(1):
             self._screen._ws.klippy.gcode_script(
-                f"G0 X{self.probe_points[Current_point][0] - 20} Y{self.probe_points[Current_point][1]} F1000")
+                f"G0 X{self.probe_points[Current_point][0] - 20} Y{self.probe_points[Current_point][1]} F3000")
             self._screen._ws.klippy.gcode_script(
                 f"G1 X{self.probe_points[Current_point][0]} Y{self.probe_points[Current_point][1]} E2 F1000")
             self._screen._ws.klippy.gcode_script(
@@ -247,10 +255,10 @@ class OffsetPanel(ScreenPanel):
                 f"G1 X{self.probe_points[Current_point][0] - 20} Y{self.probe_points[Current_point][1]} E2 F1000")
 
         self._screen._ws.klippy.gcode_script("T1")
-        self._screen._ws.klippy.gcode_script("G1 E10 F300")
+        self._screen._ws.klippy.gcode_script("G1 E2 F300")
         for i in range(1):
             self._screen._ws.klippy.gcode_script(
-                f"G0 X{self.probe_points[Current_point][0] + 20} Y{self.probe_points[Current_point][1]} F1000")
+                f"G0 X{self.probe_points[Current_point][0] + 20} Y{self.probe_points[Current_point][1]} F3000")
             self._screen._ws.klippy.gcode_script(
                 f"G1 X{self.probe_points[Current_point][0]} Y{self.probe_points[Current_point][1]} E2 F1000")
             self._screen._ws.klippy.gcode_script(
