@@ -10,6 +10,7 @@ import traceback  # noqa
 import locale
 import sys
 import gi
+import ast, configparser
 
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, Gdk, GLib, Pango
@@ -26,6 +27,7 @@ from ks_includes.printer import Printer
 from ks_includes.widgets.keyboard import Keyboard
 from ks_includes.config import KlipperScreenConfig
 from panels.base_panel import BasePanel
+from ks_includes.KlippyGcodes import KlippyGcodes
 
 logging.getLogger("urllib3").setLevel(logging.WARNING)
 
@@ -107,6 +109,11 @@ class KlipperScreen(Gtk.Window):
         self.dialogs = []
         self.confirm = None
         self.panels_reinit = []
+
+        self.allow_poweroff = True
+        self.poweroff_filename = ""
+        self.path = "/home/mks/printer_data/config/PowerOffData.cfg"
+        self.was_interrupted = False
 
         configfile = os.path.normpath(os.path.expanduser(args.configfile))
 
@@ -681,12 +688,65 @@ class KlipperScreen(Gtk.Window):
             self.gtk.remove_dialog(dialog)
         self.show_panel('job_status', "job_status", _("Printing"), 2)
 
+    def read_poweroff(self):
+        allvars = {}
+        varfile = configparser.ConfigParser()
+        if os.path.exists(self.path):
+            try:
+                varfile.read(self.path)
+                if varfile.has_section('Variables'):
+                    for name, val in varfile.items('Variables'):
+                        allvars[name] = ast.literal_eval(val)
+                if 'was_interrupted' in allvars and 'filename' in allvars:
+                    if allvars['was_interrupted'] == True:
+                        self.poweroff_filename = allvars['filename']
+                        return True
+            except Exception as err:
+                pass
+
+        return False
+
+    def poweroff_warning(self, filename):
+        warnings = "Restore power off files: "
+        buttons = [
+            {"name": _("Print"), "response": Gtk.ResponseType.OK},
+            {"name": _("Cancel"), "response": Gtk.ResponseType.CANCEL}
+        ]
+
+        label = Gtk.Label()
+        label.set_markup(f"<b>{warnings}{filename}</b>\n")
+        label.set_hexpand(True)
+        label.set_halign(Gtk.Align.CENTER)
+        label.set_vexpand(True)
+        label.set_valign(Gtk.Align.CENTER)
+        label.set_line_wrap(True)
+        label.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+
+        self.gtk.Dialog(self, buttons, label, self.power_ks, filename)
+
+    def power_ks(self, widget, response_id, filename):
+        widget.destroy()
+        if response_id == Gtk.ResponseType.CANCEL:
+            self.show_panel('main_panel', "main_menu", None, 2, items=self._config.get_menu_items("__main"))
+            self.base_panel_show_all()
+            self._ws.klippy.gcode_script("RESUME_INTERRUPTED")
+            # if os.path.exists(self.path):
+            #     os.remove(self.path)
+            return
+        logging.info(f"Starting print: {filename}")
+        self._ws.klippy.gcode_script("ALLOW_INTERRUPT")
+        self._ws.klippy.print_start(filename)
+        self._ws.klippy.gcode_script("RESUME_INTERRUPTED")
+
     def state_ready(self, wait=True):
         # Do not return to main menu if completing a job, timeouts/user input will return
         if "job_status" in self._cur_panels and wait:
             return
-        self.show_panel('main_panel', "main_menu", None, 2, items=self._config.get_menu_items("__main"))
-        self.base_panel_show_all()
+        if self.read_poweroff():
+            self.poweroff_warning(self.poweroff_filename)
+        else:
+            self.show_panel('main_panel', "main_menu", None, 2, items=self._config.get_menu_items("__main"))
+            self.base_panel_show_all()
 
     def state_startup(self):
         self.printer_initializing(_("Klipper is attempting to start"))

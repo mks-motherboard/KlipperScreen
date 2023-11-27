@@ -474,6 +474,7 @@ class JobStatusPanel(ScreenPanel):
         self.set_state("cancelling")
         self.disable_button("pause", "resume", "cancel")
         self._screen._ws.klippy.print_cancel()
+        self._screen._ws.klippy.gcode_script("PRINT_END")
 
     def close_panel(self, widget=None):
         if self.can_close:
