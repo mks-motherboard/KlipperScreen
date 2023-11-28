@@ -729,7 +729,7 @@ class KlipperScreen(Gtk.Window):
         if response_id == Gtk.ResponseType.CANCEL:
             self.show_panel('main_panel', "main_menu", None, 2, items=self._config.get_menu_items("__main"))
             self.base_panel_show_all()
-            self._ws.klippy.gcode_script("RESUME_INTERRUPTED")
+            self._ws.klippy.gcode_script("PRINT_END")
             # if os.path.exists(self.path):
             #     os.remove(self.path)
             return
