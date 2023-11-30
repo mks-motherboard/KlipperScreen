@@ -742,7 +742,7 @@ class KlipperScreen(Gtk.Window):
         # Do not return to main menu if completing a job, timeouts/user input will return
         if "job_status" in self._cur_panels and wait:
             return
-        if self.read_poweroff():
+        if self.read_poweroff() and "job_status" not in self._cur_panels:
             self.poweroff_warning(self.poweroff_filename)
         else:
             self.show_panel('main_panel', "main_menu", None, 2, items=self._config.get_menu_items("__main"))

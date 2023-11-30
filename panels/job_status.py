@@ -479,6 +479,7 @@ class JobStatusPanel(ScreenPanel):
     def close_panel(self, widget=None):
         if self.can_close:
             logging.debug("Closing job_status panel")
+            self._screen._ws.klippy.gcode_script("PRINT_END")
             self._screen.state_ready(wait=False)
 
     def enable_button(self, *args):
