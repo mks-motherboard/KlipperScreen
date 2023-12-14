@@ -55,6 +55,7 @@ class JobStatusPanel(ScreenPanel):
             self.labels[item].set_hexpand(True)
 
         self.labels['left'] = Gtk.Label(_("Left:"))
+        self.labels['printmode'] = Gtk.Label(_("printmode:"))
         self.labels['elapsed'] = Gtk.Label(_("Elapsed:"))
         self.labels['total'] = Gtk.Label(_("Total:"))
         self.labels['slicer'] = Gtk.Label(_("Slicer:"))
@@ -149,10 +150,12 @@ class JobStatusPanel(ScreenPanel):
             'fan': self._gtk.Button("fan", "-", None, self.bts, Gtk.PositionType.LEFT, 1),
             'elapsed': self._gtk.Button("clock", "-", None, self.bts, Gtk.PositionType.LEFT, 1),
             'left': self._gtk.Button("hourglass", "-", None, self.bts, Gtk.PositionType.LEFT, 1),
+            'printmode': self._gtk.Button("print", "-", None, self.bts, Gtk.PositionType.LEFT, 1),
         }
         for button in buttons:
             buttons[button].set_halign(Gtk.Align.START)
         buttons['fan'].connect("clicked", self.menu_item_clicked, "fan", {"panel": "fan", "name": _("Fan")})
+        # buttons['printmode'].connect("clicked", self.menu_item_clicked, "settings", {"panel": "settings", "name": "KlipperScreen"})
         self.buttons.update(buttons)
 
         self.labels['temp_grid'] = Gtk.Grid()
@@ -234,12 +237,18 @@ class JobStatusPanel(ScreenPanel):
         if self._printer.get_fans():
             szfe.attach(self.buttons['fan'], 2, 1, 2, 1)
 
+        ep = Gtk.Grid()
+        ep.set_column_homogeneous(True)
+        ep.attach(self.buttons['elapsed'], 0, 0, 3, 1)
+        if self._printer.config_section_exists("extruder1"):
+            ep.attach(self.buttons['printmode'], 2, 0, 2, 1)
+
         info = Gtk.Grid()
         info.set_row_homogeneous(True)
         info.get_style_context().add_class("printing-info")
         info.attach(self.labels['temp_grid'], 0, 0, 1, 1)
         info.attach(szfe, 0, 1, 1, 2)
-        info.attach(self.buttons['elapsed'], 0, 3, 1, 1)
+        info.attach(ep, 0, 3, 1, 1)
         info.attach(self.buttons['left'], 0, 4, 1, 1)
         self.status_grid = info
 
@@ -594,7 +603,9 @@ class JobStatusPanel(ScreenPanel):
                 fan_label += f" {self.fans[fan]['name']}{self.fans[fan]['speed']}"
         if fan_label:
             self.buttons['fan'].set_label(fan_label[:12])
-
+        if self._printer.config_section_exists("extruder1"):
+            printmode_label = f"{self.labels['printmode'].get_text()}  {self._gtk.print_mode_type}"
+            self.buttons['printmode'].set_label(printmode_label)
         self.state_check()
         if self.state not in ["printing", "paused"]:
             return

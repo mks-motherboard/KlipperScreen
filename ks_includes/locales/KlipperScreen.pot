@@ -257,6 +257,9 @@ msgstr ""
 msgid "Print Mode"
 msgstr ""
 
+msgid "printmode:"
+msgstr ""
+
 msgid "PRIMARY"
 msgstr ""
 
