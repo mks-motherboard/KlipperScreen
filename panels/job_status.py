@@ -59,6 +59,7 @@ class JobStatusPanel(ScreenPanel):
 
         self.labels['left'] = Gtk.Label(_("Left:"))
         self.labels['printmode'] = Gtk.Label(_("printmode:"))
+        self.labels['printmodetype'] = Gtk.Label(_("PRIMARY"))
         self.labels['elapsed'] = Gtk.Label(_("Elapsed:"))
         self.labels['total'] = Gtk.Label(_("Total:"))
         self.labels['slicer'] = Gtk.Label(_("Slicer:"))
@@ -616,7 +617,13 @@ class JobStatusPanel(ScreenPanel):
         if fan_label:
             self.buttons['fan'].set_label(fan_label[:12])
         if self._printer.config_section_exists("extruder1"):
-            printmode_label = f"{self.labels['printmode'].get_text()}  {self._gtk.print_mode_type}"
+            if self._gtk.print_mode_type == 'PRIMARY':
+                 self.labels['printmodetype'] = Gtk.Label(_("PRIMARY"))
+            elif self._gtk.print_mode_type == 'COPY':
+                 self.labels['printmodetype'] = Gtk.Label(_("COPY"))
+            elif self._gtk.print_mode_type == 'MIRROR':
+                 self.labels['printmodetype'] = Gtk.Label(_("MIRROR"))
+            printmode_label = f"{self.labels['printmode'].get_text()}  {self.labels['printmodetype'].get_text()}"
             self.buttons['printmode'].set_label(printmode_label)
         self.state_check()
         if self.state not in ["printing", "paused"]:
