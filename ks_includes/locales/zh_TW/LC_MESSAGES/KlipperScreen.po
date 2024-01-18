@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: KlipperScreen\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2023-07-02 16:32-0300\n"
-"PO-Revision-Date: 2023-12-14 22:51+0800\n"
+"PO-Revision-Date: 2024-01-18 20:27+0800\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "Language: zh_TW\n"
@@ -56,6 +56,9 @@ msgstr "將 %s%.3f 偏移量應用於限位？"
 #, python-format
 msgid "Apply %s%.3f offset to Probe?"
 msgstr "將 %s%.3f 偏移量應用於探針？"
+
+msgid "Apply XYZ offset to Second nozzle?"
+msgstr "在第二個噴嘴上應用XYZ偏移量？"
 
 msgid "Are you sure do you want to exclude the object?"
 msgstr "你確定要排除該目標嗎？"
@@ -238,6 +241,9 @@ msgstr "查詢ADXL"
 
 msgid "Fine Tuning"
 msgstr "微調"
+
+msgid "Adjusting offset"
+msgstr "調整偏移量"
 
 msgid "Finish"
 msgstr "完成"

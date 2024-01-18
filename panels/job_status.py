@@ -25,6 +25,9 @@ class JobStatusPanel(ScreenPanel):
         self.extrusion = 100
         self.speed_factor = 1
         self.speed = 100
+        self.x_offset = self.x_offsetbak = float(self._printer.data["gcode_move"]["offset_position"][0])
+        self.y_offset = self.y_offsetbak = float(self._printer.data["gcode_move"]["offset_position"][1])
+        self.z_offset = self.z_offsetbak = float(self._printer.data["gcode_move"]["offset_position"][2])
         self.req_speed = 0
         self.f_layer_h = self.layer_h = 1
         self.oheight = 0
@@ -384,6 +387,8 @@ class JobStatusPanel(ScreenPanel):
             'pause': self._gtk.Button("pause", _("Pause"), "color1"),
             'restart': self._gtk.Button("refresh", _("Restart"), "color3"),
             'resume': self._gtk.Button("resume", _("Resume"), "color1"),
+            'adjusting_offset': self._gtk.Button("bed-level", _("Adjusting offset"), "color5"),
+            'save_offset_e2': self._gtk.Button("home-z", _("Save") + "\n" + _("Offset"), "color5"),
             'save_offset_probe': self._gtk.Button("home-z", _("Save Z") + "\n" + "Probe", "color1"),
             'save_offset_endstop': self._gtk.Button("home-z", _("Save Z") + "\n" + "Endstop", "color2"),
         }
@@ -391,10 +396,13 @@ class JobStatusPanel(ScreenPanel):
         self.buttons['control'].connect("clicked", self._screen._go_to_submenu, "")
         self.buttons['fine_tune'].connect("clicked", self.menu_item_clicked, "fine_tune", {
             "panel": "fine_tune", "name": _("Fine Tuning")})
+        self.buttons['adjusting_offset'].connect("clicked", self.menu_item_clicked, "adjusting_offset", {
+            "panel": "adjusting_offset", "name": _("Adjusting offset")})
         self.buttons['menu'].connect("clicked", self.close_panel)
         self.buttons['pause'].connect("clicked", self.pause)
         self.buttons['restart'].connect("clicked", self.restart)
         self.buttons['resume'].connect("clicked", self.resume)
+        self.buttons['save_offset_e2'].connect("clicked", self.save_offset, "offset")
         self.buttons['save_offset_probe'].connect("clicked", self.save_offset, "probe")
         self.buttons['save_offset_endstop'].connect("clicked", self.save_offset, "endstop")
 
@@ -409,6 +417,8 @@ class JobStatusPanel(ScreenPanel):
                             + _("Saved offset: %s") % saved_z_offset)
         elif device == "endstop":
             label.set_label(_("Apply %s%.3f offset to Endstop?") % (sign, abs(self.zoffset)))
+        elif device == "offset":
+            label.set_label(_("Apply XYZ offset to Second nozzle?"))
         label.set_hexpand(True)
         label.set_halign(Gtk.Align.CENTER)
         label.set_vexpand(True)
@@ -432,6 +442,8 @@ class JobStatusPanel(ScreenPanel):
                 self._screen._ws.klippy.gcode_script("E_OFFSET_APPLY_PROBE")
             if device == "endstop":
                 self._screen._ws.klippy.gcode_script("Z_OFFSET_APPLY_ENDSTOP")
+            if device == "offset":
+                self._screen._ws.klippy.gcode_script("E_OFFSET_APPLY_PROBE")
             self._screen._ws.klippy.gcode_script("SAVE_CONFIG")
 
     def restart(self, widget):
@@ -746,19 +758,24 @@ class JobStatusPanel(ScreenPanel):
             self.buttons['button_grid'].attach(self.buttons['pause'], 0, 0, 1, 1)
             self.buttons['button_grid'].attach(self.buttons['cancel'], 1, 0, 1, 1)
             self.buttons['button_grid'].attach(self.buttons['fine_tune'], 2, 0, 1, 1)
-            self.buttons['button_grid'].attach(self.buttons['control'], 3, 0, 1, 1)
+            self.buttons['button_grid'].attach(self.buttons['adjusting_offset'], 3, 0, 1, 1)
+            self.buttons['button_grid'].attach(self.buttons['control'], 4, 0, 1, 1)
             self.enable_button("pause", "cancel")
             self.can_close = False
         elif self.state == "paused":
             self.buttons['button_grid'].attach(self.buttons['resume'], 0, 0, 1, 1)
             self.buttons['button_grid'].attach(self.buttons['cancel'], 1, 0, 1, 1)
             self.buttons['button_grid'].attach(self.buttons['fine_tune'], 2, 0, 1, 1)
-            self.buttons['button_grid'].attach(self.buttons['control'], 3, 0, 1, 1)
+            self.buttons['button_grid'].attach(self.buttons['adjusting_offset'], 3, 0, 1, 1)
+            self.buttons['button_grid'].attach(self.buttons['control'], 4, 0, 1, 1)
             self.enable_button("resume", "cancel")
             self.can_close = False
         else:
             offset = self._printer.get_stat("gcode_move", "offset_position")
-            self.zoffset = float(offset[3]) if offset else 0
+            self.x_offset = float(offset[0])
+            self.y_offset = float(offset[1])
+            self.z_offset = float(offset[2])
+            self.zoffset = float(offset[3]) if offset[3] else 0
             if self.zoffset != 0:
                 endstop = (self._printer.config_section_exists("stepper_z") and
                            not self._printer.get_config_section("stepper_z")['endstop_pin'].startswith("probe"))
@@ -774,13 +791,18 @@ class JobStatusPanel(ScreenPanel):
                 self.buttons['button_grid'].attach(Gtk.Label(""), 0, 0, 1, 1)
                 self.buttons['button_grid'].attach(Gtk.Label(""), 1, 0, 1, 1)
 
+            if self.x_offset != self.x_offsetbak or self.y_offset != self.y_offsetbak or self.z_offset != self.z_offsetbak :
+                self.buttons['button_grid'].attach(self.buttons["save_offset_e2"], 2, 0, 1, 1)
+            else:
+                self.buttons['button_grid'].attach(Gtk.Label(""), 2, 0, 1, 1)
+
             if self.filename is not None:
-                self.buttons['button_grid'].attach(self.buttons['restart'], 2, 0, 1, 1)
+                self.buttons['button_grid'].attach(self.buttons['restart'], 3, 0, 1, 1)
                 self.enable_button("restart")
             else:
                 self.disable_button("restart")
             if self.state != "cancelling":
-                self.buttons['button_grid'].attach(self.buttons['menu'], 3, 0, 1, 1)
+                self.buttons['button_grid'].attach(self.buttons['menu'], 4, 0, 1, 1)
                 self.can_close = True
         self.content.show_all()
 
