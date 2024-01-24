@@ -279,8 +279,8 @@ class BedMeshPanel(ScreenPanel):
                 self._screen.show_popup_message(_("Hot bed temperature below 70℃"))
                 return
         self._screen.show_popup_message(_("Calibrating"), level=1)
-        if self._printer.get_stat("toolhead", "homed_axes") != "xyz":
-            self._screen._ws.klippy.gcode_script(KlippyGcodes.HOME)
+        # if self._printer.get_stat("toolhead", "homed_axes") != "xyz":
+        self._screen._ws.klippy.gcode_script(KlippyGcodes.HOME)
 
         self._screen._ws.klippy.gcode_script("BED_MESH_CALIBRATE")
 
