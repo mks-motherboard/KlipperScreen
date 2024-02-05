@@ -21,6 +21,7 @@ class ZCalibratePanel(ScreenPanel):
     def __init__(self, screen, title):
         super().__init__(screen, title)
         self.z_offset = None
+        self.bmc_points = None
         self.probe = self._printer.get_probe()
         if self.probe:
             self.z_offset = float(self.probe['z_offset'])
@@ -135,7 +136,7 @@ class ZCalibratePanel(ScreenPanel):
         # if self._printer.get_stat("toolhead", "homed_axes") != "xyz":
         self._screen._ws.klippy.gcode_script(KlippyGcodes.HOME)
 
-        self._screen._ws.klippy.gcode_script("G0 Z20 F1000")
+        self._screen._ws.klippy.gcode_script("G0 Z10 F300")
         self._screen._ws.klippy.gcode_script("G0 X0 Y0 F1000")
 
         if method == "probe":
@@ -148,6 +149,9 @@ class ZCalibratePanel(ScreenPanel):
         elif method == "delta_manual":
             self._screen._ws.klippy.gcode_script("DELTA_CALIBRATE METHOD=manual")
         elif method == "endstop":
+            self.bmc_points = self._printer.get_stat('bed_mesh', 'bmc_points')
+            if self.bmc_points[1][0] is not None and self.bmc_points[1][1] is not None:
+                self._screen._ws.klippy.gcode_script(f'G0 X{self.bmc_points[1][0]} Y{self.bmc_points[1][1]} F1000')
             self._screen._ws.klippy.gcode_script(KlippyGcodes.Z_ENDSTOP_CALIBRATE)
 
     def _move_to_position(self):

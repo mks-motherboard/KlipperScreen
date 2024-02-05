@@ -233,7 +233,7 @@ class KlipperScreen(Gtk.Window):
     def ws_subscribe(self):
         requested_updates = {
             "objects": {
-                "bed_mesh": ["profile_name", "mesh_max", "mesh_min", "probed_matrix", "profiles"],
+                "bed_mesh": ["profile_name", "mesh_max", "mesh_min", "probed_matrix", "bmc_points", "profiles"],
                 "configfile": ["config"],
                 "display_status": ["progress", "message"],
                 "fan": ["speed"],
