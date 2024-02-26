@@ -248,7 +248,7 @@ class ZCalibratePanel(ScreenPanel):
             self.process_busy(data)
             return
         if action == "notify_status_update":
-            if self._printer.get_stat("toolhead", "homed_axes") != "xyz":
+            if 0:
                 self.widgets['zposition'].set_text("Z: ?")
             elif "gcode_move" in data and "gcode_position" in data['gcode_move']:
                 self.update_position(data['gcode_move']['gcode_position'])
