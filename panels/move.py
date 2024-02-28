@@ -174,7 +174,7 @@ class MovePanel(ScreenPanel):
         if action != "notify_status_update":
             return
         homed_axes = self._printer.get_stat("toolhead", "homed_axes")
-        if homed_axes == "xyz":
+        if 1:
             if "gcode_move" in data and "gcode_position" in data["gcode_move"]:
                 self.labels['pos_x'].set_text(f"X: {data['gcode_move']['gcode_position'][0]:.2f}")
                 self.labels['pos_y'].set_text(f"Y: {data['gcode_move']['gcode_position'][1]:.2f}")
