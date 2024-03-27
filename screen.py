@@ -948,6 +948,8 @@ class KlipperScreen(Gtk.Window):
                                                                                extra_items))
         if data is False:
             return self._init_printer("Error getting printer object data with extra items")
+        if "result" in data and "status" in data['result'] and "idle_timeout" in data['result']['status'] and "state" in data['result']['status']['idle_timeout']:
+            data['result']['status']['idle_timeout']['state'] = 'Ready'
         self.printer.process_update(data['result']['status'])
         self.init_tempstore()
         GLib.timeout_add_seconds(2, self.init_tempstore)  # If devices changed it takes a while to register
