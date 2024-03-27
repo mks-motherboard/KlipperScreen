@@ -807,12 +807,15 @@ class JobStatusPanel(ScreenPanel):
             if self._printer.config_section_exists("extruder1"):
                 if self.x_offset != self.x_offsetbak or self.y_offset != self.y_offsetbak or self.z_offset != self.z_offsetbak :
                     self.buttons['button_grid'].attach(self.buttons["save_offset_e2"], 2, 0, 1, 1)
-                else:
-                    self.buttons['button_grid'].attach(Gtk.Label(""), 2, 0, 1, 1)
+                # else:
+                #     self.buttons['button_grid'].attach(Gtk.Label(""), 2, 0, 1, 1)
 
             if self.filename is not None:
                 if self._printer.config_section_exists("extruder1"):
-                    self.buttons['button_grid'].attach(self.buttons['restart'], 3, 0, 1, 1)
+                    if self.x_offset != self.x_offsetbak or self.y_offset != self.y_offsetbak or self.z_offset != self.z_offsetbak :
+                        self.buttons['button_grid'].attach(self.buttons['restart'], 3, 0, 1, 1)
+                    else:
+                        self.buttons['button_grid'].attach(self.buttons['restart'], 2, 0, 1, 1)
                 else:
                     self.buttons['button_grid'].attach(self.buttons['restart'], 2, 0, 1, 1)
                 self.enable_button("restart")
@@ -820,7 +823,10 @@ class JobStatusPanel(ScreenPanel):
                 self.disable_button("restart")
             if self.state != "cancelling":
                 if self._printer.config_section_exists("extruder1"):
-                    self.buttons['button_grid'].attach(self.buttons['menu'], 4, 0, 1, 1)
+                    if self.x_offset != self.x_offsetbak or self.y_offset != self.y_offsetbak or self.z_offset != self.z_offsetbak :
+                        self.buttons['button_grid'].attach(self.buttons['menu'], 4, 0, 1, 1)
+                    else:
+                        self.buttons['button_grid'].attach(self.buttons['menu'], 3, 0, 1, 1)
                 else:
                     self.buttons['button_grid'].attach(self.buttons['menu'], 3, 0, 1, 1)
                 self.can_close = True
