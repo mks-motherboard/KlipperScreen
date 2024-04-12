@@ -298,17 +298,17 @@ class JobStatusPanel(ScreenPanel):
         info.set_halign(Gtk.Align.START)
         info.get_style_context().add_class("printing-info-secondary")
         info.attach(goback, 0, 0, 1, 6)
-        info.attach(self.labels['speed_lbl'], 1, 0, 1, 1)
-        info.attach(self.labels['req_speed'], 2, 0, 1, 1)
-        info.attach(self.labels['accel_lbl'], 1, 1, 1, 1)
-        info.attach(self.labels['max_accel'], 2, 1, 1, 1)
-        info.attach(pos_box, 1, 2, 2, 1)
-        info.attach(self.labels['zoffset_lbl'], 1, 3, 1, 1)
-        info.attach(self.labels['zoffset'], 2, 3, 1, 1)
-        info.attach(self.labels['height_lbl'], 1, 4, 1, 1)
-        info.attach(self.labels['height'], 2, 4, 1, 1)
-        info.attach(self.labels['layer_lbl'], 1, 5, 1, 1)
-        info.attach(self.labels['layer'], 2, 5, 1, 1)
+        # info.attach(self.labels['speed_lbl'], 1, 0, 1, 1)
+        # info.attach(self.labels['req_speed'], 2, 0, 1, 1)
+        # info.attach(self.labels['accel_lbl'], 1, 1, 1, 1)
+        # info.attach(self.labels['max_accel'], 2, 1, 1, 1)
+        info.attach(pos_box, 1, 0, 2, 1)
+        info.attach(self.labels['zoffset_lbl'], 1, 1, 1, 1)
+        info.attach(self.labels['zoffset'], 2, 1, 1, 1)
+        info.attach(self.labels['height_lbl'], 1, 2, 1, 1)
+        info.attach(self.labels['height'], 2, 2, 1, 1)
+        info.attach(self.labels['layer_lbl'], 1, 3, 1, 1)
+        info.attach(self.labels['layer'], 2, 3, 1, 1)
         self.move_grid = info
         self.buttons['z'].connect("clicked", self.switch_info, self.move_grid)
         self.buttons['speed'].connect("clicked", self.switch_info, self.move_grid)
@@ -580,7 +580,7 @@ class JobStatusPanel(ScreenPanel):
             with contextlib.suppress(KeyError):
                 self.req_speed = round(float(data["gcode_move"]["speed"]) / 60 * self.speed_factor)
                 self.labels['req_speed'].set_label(
-                    f"{self.speed}% {self.vel:3.0f}/{self.req_speed:3.0f} "
+                    f"{self.speed}% "
                     f"{f'{self.mms}' if self.vel < 1000 and self.req_speed < 1000 and self._screen.width > 500 else ''}"
                 )
                 self.buttons['speed'].set_label(self.labels['req_speed'].get_label())
@@ -603,7 +603,7 @@ class JobStatusPanel(ScreenPanel):
             with contextlib.suppress(KeyError):
                 self.vel = float(data["motion_report"]["live_velocity"])
                 self.labels['req_speed'].set_label(
-                    f"{self.speed}% {self.vel:3.0f}/{self.req_speed:3.0f} "
+                    f"{self.speed}% "
                     f"{f'{self.mms}' if self.vel < 1000 and self.req_speed < 1000 and self._screen.width > 500 else ''}"
                 )
                 self.buttons['speed'].set_label(self.labels['req_speed'].get_label())
@@ -665,7 +665,7 @@ class JobStatusPanel(ScreenPanel):
         return True
 
     def update_time_left(self, total_duration, print_duration, fila_used=0):
-        self.labels["duration"].set_label(self.format_time(total_duration))
+        self.labels["duration"].set_label(self.format_time(print_duration))
         non_printing = total_duration - print_duration
         estimated = None
         slicer_time = filament_time = file_time = None
