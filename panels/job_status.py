@@ -390,7 +390,6 @@ class JobStatusPanel(ScreenPanel):
             'resume': self._gtk.Button("resume", _("Resume"), "color1"),
             'adjusting_offset': self._gtk.Button("bed-level", _("Adjusting offset"), "color5"),
             'save_offset_e2': self._gtk.Button("home-z", _("Save") + "\n" + _("Offset"), "color5"),
-            'save_offset_probe': self._gtk.Button("home-z", _("Save Z") + "\n" + "Probe", "color1"),
             'save_offset_endstop': self._gtk.Button("home-z", _("Save Z") + "\n" + "Endstop", "color2"),
         }
         self.buttons['cancel'].connect("clicked", self.cancel)
@@ -404,7 +403,6 @@ class JobStatusPanel(ScreenPanel):
         self.buttons['restart'].connect("clicked", self.restart)
         self.buttons['resume'].connect("clicked", self.resume)
         self.buttons['save_offset_e2'].connect("clicked", self.save_offset, "offset")
-        self.buttons['save_offset_probe'].connect("clicked", self.save_offset, "probe")
         self.buttons['save_offset_endstop'].connect("clicked", self.save_offset, "endstop")
 
     def save_offset(self, widget, device):
@@ -791,11 +789,7 @@ class JobStatusPanel(ScreenPanel):
                 endstop = (self._printer.config_section_exists("stepper_z") and
                            not self._printer.get_config_section("stepper_z")['endstop_pin'].startswith("probe"))
                 if endstop:
-                    self.buttons['button_grid'].attach(self.buttons["save_offset_endstop"], 0, 0, 1, 1)
-                else:
-                    self.buttons['button_grid'].attach(Gtk.Label(""), 0, 0, 1, 1)
-                if self._printer.get_probe():
-                    self.buttons['button_grid'].attach(self.buttons["save_offset_probe"], 1, 0, 1, 1)
+                    self.buttons['button_grid'].attach(self.buttons["save_offset_endstop"], 1, 0, 1, 1)
                 else:
                     self.buttons['button_grid'].attach(Gtk.Label(""), 1, 0, 1, 1)
             else:
