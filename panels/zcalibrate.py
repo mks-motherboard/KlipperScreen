@@ -150,8 +150,14 @@ class ZCalibratePanel(ScreenPanel):
         elif method == "delta_manual":
             self._screen._ws.klippy.gcode_script("DELTA_CALIBRATE METHOD=manual")
         elif method == "endstop":
-            if self.bmc_points[1][0] is not None and self.bmc_points[1][1] is not None:
-                self._screen._ws.klippy.gcode_script(f'G0 X{self.bmc_points[1][0]} Y{self.bmc_points[1][1]} F1000')
+            x_offset = y_offset = None
+            if self.probe:
+                if "x_offset" in self.probe:
+                    x_offset = float(self.probe['x_offset'])
+                if "y_offset" in self.probe:
+                    y_offset = float(self.probe['y_offset'])
+            if self.bmc_points[0][0] is not None and self.bmc_points[0][1] is not None:
+                self._screen._ws.klippy.gcode_script(f'G0 X{self.bmc_points[0][0] - x_offset} Y{self.bmc_points[0][1] - y_offset} F1000')
             self._screen._ws.klippy.gcode_script(KlippyGcodes.Z_ENDSTOP_CALIBRATE)
 
     def _move_to_position(self):
@@ -228,9 +234,9 @@ class ZCalibratePanel(ScreenPanel):
         if y_offset is not None:
             y_position = y_position - y_offset
 
-        if self.bmc_points[1][0] is not None and self.bmc_points[1][1] is not None:
-            x_position = self.bmc_points[1][0]
-            y_position = self.bmc_points[1][1]
+        if self.bmc_points[0][0] is not None and self.bmc_points[0][1] is not None:
+            x_position = self.bmc_points[0][0] - x_offset
+            y_position = self.bmc_points[0][1] - y_offset
 
         logging.info(f"Moving to X:{x_position} Y:{y_position}")
         self._screen._ws.klippy.gcode_script(f'G0 X{x_position} Y{y_position} F3000')
