@@ -823,6 +823,8 @@ class JobStatusPanel(ScreenPanel):
                 else:
                     self.buttons['button_grid'].attach(self.buttons['menu'], 3, 0, 1, 1)
                 self.can_close = True
+            if self.state == "error":
+                self._screen._ws.klippy.gcode_script("ERROR_PRINT")
         self.content.show_all()
 
     def show_file_thumbnail(self):
