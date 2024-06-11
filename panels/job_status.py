@@ -914,8 +914,9 @@ class JobStatusPanel(ScreenPanel):
         if msg is None:
             msg = " "
         else:
-            if self._gtk.print_mode_mark == True:
-                self._gtk.print_mode_mark = False
+            if self._printer.config_section_exists("extruder1") and msg in 'Printing...' and self._screen.print_mode_mark == True:
+                self._screen.print_mode_buf = self._gtk.print_mode_type
+                self._screen.print_mode_mark = False
                 if self._gtk.print_mode_type == 'PRIMARY':
                     self._screen._ws.klippy.gcode_script("ACTIVATE_PRIMARY_MODE")
                 elif self._gtk.print_mode_type == 'COPY':

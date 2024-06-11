@@ -33,7 +33,6 @@ class KlippyGtk:
         self.cursor = screen.show_cursor
         self.font_size_type = screen._config.get_main_config().get("font_size", "medium")
         self.print_mode_type = screen._config.get_main_config().get("print_mode", "PRIMARY")
-        self.print_mode_mark = False
         self.width = screen.width
         self.height = screen.height
         self.font_ratio = [33, 49] if self.screen.vertical_mode else [43, 29]

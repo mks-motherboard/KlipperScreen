@@ -257,6 +257,10 @@ class Printer:
         if substat is not None:
             return self.data[stat][substat] if substat in self.data[stat] else {}
         return self.data[stat]
+    
+    def set_stat(self, stat, substat=None, usestr = 'print start'):
+        if self.data is not None and stat in self.data and substat in self.data[stat]:
+            self.data[stat][substat] = usestr
 
     def get_dev_stat(self, dev, stat):
         if dev in self.devices and stat in self.devices[dev]:
