@@ -3,6 +3,7 @@ import contextlib
 import logging
 
 import gi
+import netifaces
 
 gi.require_version("Gtk", "3.0")
 from gi.repository import GLib, Gtk, Pango
@@ -22,6 +23,19 @@ class BasePanel(ScreenPanel):
         self.time_update = None
         self.titlebar_items = []
         self.titlebar_name_type = None
+        self.network_interfaces = netifaces.interfaces()
+        self.interface = None
+        gws = netifaces.gateways()
+        if "default" in gws and netifaces.AF_INET in gws["default"]:
+            self.interface = gws["default"][netifaces.AF_INET][1]
+        else:
+            ints = netifaces.interfaces()
+            if 'lo' in ints:
+                ints.pop(ints.index('lo'))
+            if len(ints) > 0:
+                self.interface = ints[0]
+            else:
+                self.interface = 'lo'
         self.buttons_showing = {
             'macros_shortcut': False,
             'printer_select': len(self._config.get_printers()) > 1,
@@ -297,8 +311,9 @@ class BasePanel(ScreenPanel):
             self.buttons_showing['printer_select'] = False
 
     def set_title(self, title):
+        ifadd = netifaces.ifaddresses(self.interface)
         if not title:
-            self.titlelbl.set_label(f"{self._screen.connecting_to_printer}")
+            self.titlelbl.set_label(f"{self._screen.connecting_to_printer}  IP: {ifadd[netifaces.AF_INET][0]['addr']}")
             return
         try:
             env = Environment(extensions=["jinja2.ext.i18n"], autoescape=True)
@@ -308,7 +323,7 @@ class BasePanel(ScreenPanel):
         except Exception as e:
             logging.debug(f"Error parsing jinja for title: {title}\n{e}")
 
-        self.titlelbl.set_label(f"{self._screen.connecting_to_printer} | {title}")
+        self.titlelbl.set_label(f"{self._screen.connecting_to_printer} | {title}    IP: {ifadd[netifaces.AF_INET][0]['addr']}")
 
     def update_time(self):
         now = datetime.now()
