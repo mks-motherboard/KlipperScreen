@@ -683,11 +683,12 @@ class KlipperScreen(Gtk.Window):
         self.printer_initializing(msg + "\n" + state, remove=True)
 
     def state_printing(self):
-        if self.printer.config_section_exists("extruder1") and self.gtk.print_mode_type == 'PRIMARY' and self.print_mode_buf != 'PRIMARY':
-            self.print_mode_buf = 'PRIMARY'
-            self._ws.klippy.gcode_script("ACTIVATE_PRIMARY_MODE")
-        self.printer.set_stat("display_status", "message")
-        self.print_mode_mark = True
+        if self.printer.config_section_exists("extruder1"):
+            if self.gtk.print_mode_type == 'PRIMARY' and self.print_mode_buf != 'PRIMARY':
+                self.print_mode_buf = 'PRIMARY'
+                self._ws.klippy.gcode_script("ACTIVATE_PRIMARY_MODE")
+            self.printer.set_stat("display_status", "message")
+            self.print_mode_mark = True
         self.close_screensaver()
         self.base_panel_show_all()
         for dialog in self.dialogs:
