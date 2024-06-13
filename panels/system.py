@@ -247,7 +247,7 @@ class SystemPanel(ScreenPanel):
 
         if program in self.update_status['version_info']:
             info = self.update_status['version_info'][program]
-            logging.info(f"program: {info}")
+            # logging.info(f"program: {info}")
             if "package_count" in info and info['package_count'] == 0 \
                     or "version" in info and info['version'] == info['remote_version']:
                 return
