@@ -66,8 +66,6 @@ class BedMeshPanel(ScreenPanel):
         self.content.add(self.labels['main_grid'])
 
     def activate(self):
-        self._screen._ws.klippy.gcode_script("M104 T0 S200")
-        self._screen._ws.klippy.gcode_script("M140 S70")
         self.load_meshes()
         if not self._printer.get_stat('bed_mesh', 'profile_name') and 'default' in self.profiles:
             self.send_load_mesh(None, 'default')  # this is not the default behaviour of klipper anymore
@@ -271,16 +269,19 @@ class BedMeshPanel(ScreenPanel):
         self.remove_create()
 
     def calibrate_mesh(self, widget):
-        if self._printer.get_dev_stat('extruder', "temperature") < 195:
-            self._screen.show_popup_message(_("Nozzle 1 temperature below 200℃"))
-            return
-        if self._printer.config_section_exists("heater_bed"):
-            if self._printer.get_dev_stat('heater_bed', "temperature") < 65:
-                self._screen.show_popup_message(_("Hot bed temperature below 70℃"))
-                return
+        # if self._printer.get_dev_stat('extruder', "temperature") < 195:
+        #     self._screen.show_popup_message(_("Nozzle 1 temperature below 200℃"))
+        #     return
+        # if self._printer.config_section_exists("heater_bed"):
+        #     if self._printer.get_dev_stat('heater_bed', "temperature") < 65:
+        #         self._screen.show_popup_message(_("Hot bed temperature below 70℃"))
+        #         return
         self._screen.show_popup_message(_("Calibrating"), level=1)
         # if self._printer.get_stat("toolhead", "homed_axes") != "xyz":
         self._screen._ws.klippy.gcode_script(KlippyGcodes.HOME)
+        self._screen.show_popup_message(_("Heating. Calibration will begin when the temperature reaches"))
+        self._screen._ws.klippy.gcode_script("M104 T0 S200")
+        self._screen._ws.klippy.gcode_script("M140 S70")
 
         self._screen._ws.klippy.gcode_script("BED_MESH_CALIBRATE")
 
