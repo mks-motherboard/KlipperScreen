@@ -313,7 +313,10 @@ class BasePanel(ScreenPanel):
     def set_title(self, title):
         ifadd = netifaces.ifaddresses(self.interface)
         if not title:
-            self.titlelbl.set_label(f"{self._screen.connecting_to_printer}  IP: {ifadd[netifaces.AF_INET][0]['addr']}")
+            if netifaces.AF_INET in ifadd and len(ifadd[netifaces.AF_INET]) > 0:
+                self.titlelbl.set_label(f"{self._screen.connecting_to_printer}  IP: {ifadd[netifaces.AF_INET][0]['addr']}")
+            else:
+                self.titlelbl.set_label(f"{self._screen.connecting_to_printer}")
             return
         try:
             env = Environment(extensions=["jinja2.ext.i18n"], autoescape=True)
@@ -323,7 +326,10 @@ class BasePanel(ScreenPanel):
         except Exception as e:
             logging.debug(f"Error parsing jinja for title: {title}\n{e}")
 
-        self.titlelbl.set_label(f"{self._screen.connecting_to_printer} | {title}    IP: {ifadd[netifaces.AF_INET][0]['addr']}")
+        if netifaces.AF_INET in ifadd and len(ifadd[netifaces.AF_INET]) > 0:    
+            self.titlelbl.set_label(f"{self._screen.connecting_to_printer} | {title}    IP: {ifadd[netifaces.AF_INET][0]['addr']}")
+        else:
+            self.titlelbl.set_label(f"{self._screen.connecting_to_printer} | {title}")
 
     def update_time(self):
         now = datetime.now()
