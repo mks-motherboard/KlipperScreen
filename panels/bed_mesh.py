@@ -281,7 +281,8 @@ class BedMeshPanel(ScreenPanel):
         self._screen._ws.klippy.gcode_script(KlippyGcodes.HOME)
         self._screen.show_popup_message(_("Heating. Calibration will begin when the temperature reaches"), level=1)
         self._screen._ws.klippy.gcode_script("M104 T0 S200")
-        self._screen._ws.klippy.gcode_script("M140 S70")
+        self._screen._ws.klippy.gcode_script("M190 S70")
+        self._screen._ws.klippy.gcode_script("M109 T0 S200")
 
         self._screen._ws.klippy.gcode_script("BED_MESH_CALIBRATE")
 
