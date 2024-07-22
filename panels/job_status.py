@@ -390,6 +390,7 @@ class JobStatusPanel(ScreenPanel):
             'resume': self._gtk.Button("resume", _("Resume"), "color1"),
             'adjusting_offset': self._gtk.Button("bed-level", _("Adjusting offset"), "color5"),
             'save_offset_e2': self._gtk.Button("home-z", _("Save") + "\n" + _("Offset"), "color5"),
+            'save_offset_probe': self._gtk.Button("home-z", _("Save Z") + "\n" + "Probe", "color5"),
             'save_offset_endstop': self._gtk.Button("home-z", _("Save Z") + "\n" + "Endstop", "color2"),
         }
         self.buttons['cancel'].connect("clicked", self.cancel)
@@ -403,6 +404,7 @@ class JobStatusPanel(ScreenPanel):
         self.buttons['restart'].connect("clicked", self.restart)
         self.buttons['resume'].connect("clicked", self.resume)
         self.buttons['save_offset_e2'].connect("clicked", self.save_offset, "offset")
+        self.buttons['save_offset_probe'].connect("clicked", self.save_offset, "probe")
         self.buttons['save_offset_endstop'].connect("clicked", self.save_offset, "endstop")
 
     def save_offset(self, widget, device):
@@ -788,25 +790,25 @@ class JobStatusPanel(ScreenPanel):
             if self.zoffset != 0:
                 endstop = (self._printer.config_section_exists("stepper_z") and
                            not self._printer.get_config_section("stepper_z")['endstop_pin'].startswith("probe"))
-                self.buttons['button_grid'].attach(Gtk.Label(""), 0, 0, 1, 1)
                 if endstop:
-                    self.buttons['button_grid'].attach(self.buttons["save_offset_endstop"], 1, 0, 1, 1)
+                    self.buttons['button_grid'].attach(self.buttons["save_offset_endstop"], 0, 0, 1, 1)
                 else:
-                    self.buttons['button_grid'].attach(Gtk.Label(""), 1, 0, 1, 1)
+                    self.buttons['button_grid'].attach(Gtk.Label(""), 0, 0, 1, 1)
+                if self._printer.config_section_exists("extruder1"):
+                    if self.x_offset != self.x_offsetbak or self.y_offset != self.y_offsetbak or self.z_offset != self.z_offsetbak :
+                        self.buttons['button_grid'].attach(self.buttons["save_offset_e2"], 1, 0, 1, 1)
+                    # else:
+                    #     self.buttons['button_grid'].attach(Gtk.Label(""), 1, 0, 1, 1)
+                else:
+                    self.buttons['button_grid'].attach(self.buttons["save_offset_probe"], 1, 0, 1, 1)
             else:
                 self.buttons['button_grid'].attach(Gtk.Label(""), 0, 0, 1, 1)
                 self.buttons['button_grid'].attach(Gtk.Label(""), 1, 0, 1, 1)
 
-            if self._printer.config_section_exists("extruder1"):
-                if self.x_offset != self.x_offsetbak or self.y_offset != self.y_offsetbak or self.z_offset != self.z_offsetbak :
-                    self.buttons['button_grid'].attach(self.buttons["save_offset_e2"], 2, 0, 1, 1)
-                # else:
-                #     self.buttons['button_grid'].attach(Gtk.Label(""), 2, 0, 1, 1)
-
             if self.filename is not None:
                 if self._printer.config_section_exists("extruder1"):
                     if self.x_offset != self.x_offsetbak or self.y_offset != self.y_offsetbak or self.z_offset != self.z_offsetbak :
-                        self.buttons['button_grid'].attach(self.buttons['restart'], 3, 0, 1, 1)
+                        self.buttons['button_grid'].attach(self.buttons['restart'], 2, 0, 1, 1)
                     else:
                         self.buttons['button_grid'].attach(self.buttons['restart'], 2, 0, 1, 1)
                 else:
@@ -817,7 +819,7 @@ class JobStatusPanel(ScreenPanel):
             if self.state != "cancelling":
                 if self._printer.config_section_exists("extruder1"):
                     if self.x_offset != self.x_offsetbak or self.y_offset != self.y_offsetbak or self.z_offset != self.z_offsetbak :
-                        self.buttons['button_grid'].attach(self.buttons['menu'], 4, 0, 1, 1)
+                        self.buttons['button_grid'].attach(self.buttons['menu'], 3, 0, 1, 1)
                     else:
                         self.buttons['button_grid'].attach(self.buttons['menu'], 3, 0, 1, 1)
                 else:
