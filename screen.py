@@ -836,6 +836,43 @@ class KlipperScreen(Gtk.Window):
         GLib.idle_add(self.base_panel.process_update, *args)
         for x in self.subscriptions:
             GLib.idle_add(self.panels[x].process_update, *args)
+    
+    def _filament_change_action(self, widget, text, method, params=None):
+        buttons = [
+            {"name": _("Unload"), "response": Gtk.ResponseType.APPLY},
+            {"name": _("Load"), "response": Gtk.ResponseType.OK},
+            {"name": _("Cancel"), "response": Gtk.ResponseType.CANCEL}
+        ]
+
+        try:
+            j2_temp = self.env.from_string(text)
+            text = j2_temp.render()
+        except Exception as e:
+            logging.debug(f"Error parsing jinja for confirm_send_action\n{e}")
+
+        label = Gtk.Label()
+        label.set_markup(text)
+        label.set_hexpand(True)
+        label.set_halign(Gtk.Align.CENTER)
+        label.set_vexpand(True)
+        label.set_valign(Gtk.Align.CENTER)
+        label.set_line_wrap(True)
+        label.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+
+        if self.confirm is not None:
+            self.gtk.remove_dialog(self.confirm)
+        self.confirm = self.gtk.Dialog(self, buttons, label, self._filament_change_action_response, method, params)
+        self.confirm.set_title("KlipperScreen")
+
+    def _filament_change_action_response(self, dialog, response_id, method, params):
+        if response_id == Gtk.ResponseType.APPLY:
+            self.show_popup_message("Start unload filament!.")
+            self._ws.klippy.gcode_script(f"UNLOAD_FILAMENT SPEED={2 * 60}")
+        elif response_id == Gtk.ResponseType.OK:
+            self.show_popup_message("Start load filament!.")
+            self._ws.klippy.gcode_script(f"LOAD_FILAMENT SPEED={2 * 60}")
+        elif response_id == Gtk.ResponseType.CANCEL:
+            self.gtk.remove_dialog(dialog)
 
     def _confirm_send_action(self, widget, text, method, params=None):
         buttons = [
