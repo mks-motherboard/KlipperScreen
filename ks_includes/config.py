@@ -153,7 +153,7 @@ class KlipperScreenConfig:
                     'show_heater_power'
                 )
                 strs = (
-                    'default_printer', 'language', 'print_sort_dir', 'theme', 'screen_blanking', 'font_size', 'print_mode',
+                    'default_printer', 'language', 'print_sort_dir', 'theme', 'screen_blanking', 'font_size', 'print_mode', 'nozzle_size',
                     'print_estimate_method', 'screen_blanking', "screen_on_devices", "screen_off_devices",
                 )
                 numbers = (
@@ -257,6 +257,12 @@ class KlipperScreenConfig:
                     {"name": _("PRIMARY") + " " + _("(default)"), "value": "PRIMARY"},
                     {"name": _("COPY"), "value": "COPY"},
                     {"name": _("MIRROR"), "value": "MIRROR"}]}},
+            {"nozzle_size": {
+                "section": "main", "name": _("Nozzle Size"), "type": "dropdown",
+                "value": "0.4", "callback": screen.change_nozzle_size, "options": [
+                    {"name": _("0.4mm") + " " + _("(default)"), "value": "0.4"},
+                    {"name": _("0.2mm"), "value": "0.2"},
+                    {"name": _("0.8mm"), "value": "0.8"}]}},
             {"confirm_estop": {"section": "main", "name": _("Confirm Emergency Stop"), "type": "binary",
                                "value": "False"}},
             {"only_heaters": {"section": "main", "name": _("Hide sensors in Temp."), "type": "binary",

@@ -796,6 +796,9 @@ class KlipperScreen(Gtk.Window):
         self._remove_all_panels()
         if self.printer is not None:
             self.printer.change_state(self.printer.state)
+    
+    def change_nozzle_size(self, *args):
+        self._ws.klippy.gcode_script(f"SET_NOZZLE_SIZE S={args[0]}")
 
     def _websocket_callback(self, action, data):
         if self.connecting:
