@@ -117,6 +117,8 @@ class KlipperScreen(Gtk.Window):
         self.path = "/home/mks/printer_data/config/PowerOffData.cfg"
         self.was_interrupted = False
 
+        self.filament_none = False
+
         configfile = os.path.normpath(os.path.expanduser(args.configfile))
 
         self._config = KlipperScreenConfig(configfile, self)
@@ -689,11 +691,22 @@ class KlipperScreen(Gtk.Window):
                 self._ws.klippy.gcode_script("ACTIVATE_PRIMARY_MODE")
             self.printer.set_stat("display_status", "message")
             self.print_mode_mark = True
-        self.close_screensaver()
-        self.base_panel_show_all()
-        for dialog in self.dialogs:
-            self.gtk.remove_dialog(dialog)
-        self.show_panel('job_status', "job_status", _("Printing"), 2)
+        if self.filament_none:
+            self.filament_none = False
+            script = {"script": "M117 Printing..."}
+            self._filament_change_action(
+                None,
+                _("The filament is used up")
+                + "\n\n" + _("Do you need to replace the filament now?"),
+                "printer.gcode.script",
+                script
+            )
+        else:
+            self.close_screensaver()
+            self.base_panel_show_all()
+            for dialog in self.dialogs:
+                self.gtk.remove_dialog(dialog)
+            self.show_panel('job_status', "job_status", _("Printing"), 2)
 
     def read_poweroff(self):
         allvars = {}
@@ -841,6 +854,7 @@ class KlipperScreen(Gtk.Window):
         buttons = [
             {"name": _("Unload"), "response": Gtk.ResponseType.APPLY},
             {"name": _("Load"), "response": Gtk.ResponseType.OK},
+            {"name": _("Print"), "response": Gtk.ResponseType.YES},
             {"name": _("Cancel"), "response": Gtk.ResponseType.CANCEL}
         ]
 
@@ -871,6 +885,9 @@ class KlipperScreen(Gtk.Window):
         elif response_id == Gtk.ResponseType.OK:
             self.show_popup_message("Start load filament!.")
             self._ws.klippy.gcode_script(f"LOAD_FILAMENT SPEED={2 * 60}")
+        elif response_id == Gtk.ResponseType.YES:
+            self.gtk.remove_dialog(dialog)
+            self._ws.klippy.gcode_script("RESUME")
         elif response_id == Gtk.ResponseType.CANCEL:
             self.gtk.remove_dialog(dialog)
 

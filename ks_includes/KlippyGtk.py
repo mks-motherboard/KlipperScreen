@@ -184,11 +184,14 @@ class KlippyGtk:
         dialog.set_resizable(False)
         dialog.set_transient_for(screen)
         dialog.set_modal(True)
-
+        count = len(buttons)
         for button in buttons:
             dialog.add_button(button['name'], button['response'])
             button = dialog.get_widget_for_response(button['response'])
-            button.set_size_request((screen.width - 30) / 3, screen.height / 5)
+            if count > 3 :
+                button.set_size_request((screen.width - 30) / 4, screen.height / 5)
+            else:
+                button.set_size_request((screen.width - 30) / 3, screen.height / 5)
             format_label(button, 3)
 
         dialog.connect("response", self.screen.reset_screensaver_timeout)

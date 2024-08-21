@@ -33,7 +33,6 @@ class JobStatusPanel(ScreenPanel):
         self.oheight = 0
         self.current_extruder = None
         self.fila_section = 0
-        self.filament_none = False
         self.filename_label = self.filename = self.prev_pos = self.prev_gpos = None
         self.can_close = False
         self.flow_timeout = self.animation_timeout = None
@@ -530,12 +529,19 @@ class JobStatusPanel(ScreenPanel):
                 self.set_state("paused")
             elif "action:resumed" in data:
                 self.set_state("printing")
-                self.filament_none = False
             return
         elif action != "notify_status_update":
             return
-        if self.filament_none == True:
+        if self._screen.filament_none == True:
             return
+
+        for x in self._printer.get_filament_sensors():
+            if x in data and 'filament_detected' in data[x]:
+                self._printer.set_dev_stat(x, "filament_detected", data[x]['filament_detected'])
+                if self._printer.get_stat(x, "enabled"):
+                    if self._screen.filament_none == False and data[x]['filament_detected'] == False:
+                        self.charge_filament()
+                        return
 
         for x in self._printer.get_tools():
             if x in self.buttons['extruder']:
@@ -919,15 +925,8 @@ class JobStatusPanel(ScreenPanel):
         self.labels['progress_text'].set_label(f"{self.progress * 100:.0f}%")
 
     def charge_filament(self):
-        self.filament_none = True
-        script = {"script": "M117 Printing..."}
-        self._screen._filament_change_action(
-            None,
-            _("The filament is used up")
-            + "\n\n" + _("Do you need to replace the filament now?"),
-            "printer.gcode.script",
-            script
-        )
+        self._screen.filament_none = True
+        self._screen._ws.klippy.print_pause()
 
     def update_message(self):
         msg = self._printer.get_stat("display_status", "message")
@@ -943,7 +942,5 @@ class JobStatusPanel(ScreenPanel):
                     self._screen._ws.klippy.gcode_script("ACTIVATE_COPY_MODE")
                 elif self._gtk.print_mode_type == 'MIRROR':
                     self._screen._ws.klippy.gcode_script("ACTIVATE_MIRROR_MODE")
-            if 'Starting filament change' in msg:
-                self.charge_filament()
         self.labels['lcdmessage'].set_label(f"{msg}")
 
