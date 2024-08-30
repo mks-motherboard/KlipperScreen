@@ -28,6 +28,7 @@ class JobStatusPanel(ScreenPanel):
         self.x_offset = self.x_offsetbak = float(self._printer.data["gcode_move"]["offset_position"][0])
         self.y_offset = self.y_offsetbak = float(self._printer.data["gcode_move"]["offset_position"][1])
         self.z_offset = self.z_offsetbak = float(self._printer.data["gcode_move"]["offset_position"][2])
+        self.check_filament = True
         self.req_speed = 0
         self.f_layer_h = self.layer_h = 1
         self.oheight = 0
@@ -540,7 +541,13 @@ class JobStatusPanel(ScreenPanel):
                 self._printer.set_dev_stat(x, "filament_detected", data[x]['filament_detected'])
                 if self._printer.get_stat(x, "enabled"):
                     if self._screen.filament_none == False and data[x]['filament_detected'] == False:
-                        self.charge_filament()
+                        GLib.timeout_add_seconds(3, self.charge_filament)
+                        self.check_filament = False
+                    elif self._screen.filament_none == False and data[x]['filament_detected'] == True:
+                        self.check_filament = True
+                        if self.flow_timeout is not None:
+                            GLib.source_remove(self.flow_timeout)
+                            self.flow_timeout = None
                         return
 
         for x in self._printer.get_tools():
@@ -925,8 +932,9 @@ class JobStatusPanel(ScreenPanel):
         self.labels['progress_text'].set_label(f"{self.progress * 100:.0f}%")
 
     def charge_filament(self):
-        self._screen.filament_none = True
-        self._screen._ws.klippy.print_pause()
+        if self.check_filament == False:
+            self._screen.filament_none = True
+            self._screen._ws.klippy.print_pause()
 
     def update_message(self):
         msg = self._printer.get_stat("display_status", "message")
