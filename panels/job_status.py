@@ -36,7 +36,7 @@ class JobStatusPanel(ScreenPanel):
         self.fila_section = 0
         self.filename_label = self.filename = self.prev_pos = self.prev_gpos = None
         self.can_close = False
-        self.flow_timeout = self.animation_timeout = None
+        self.flow_timeout = self.check_timeout = self.animation_timeout = None
         self.file_metadata = self.fans = {}
         self.state = "standby"
         self.timeleft_type = "auto"
@@ -541,14 +541,13 @@ class JobStatusPanel(ScreenPanel):
                 self._printer.set_dev_stat(x, "filament_detected", data[x]['filament_detected'])
                 if self._printer.get_stat(x, "enabled"):
                     if self._screen.filament_none == False and data[x]['filament_detected'] == False:
-                        GLib.timeout_add_seconds(3, self.charge_filament)
+                        self.check_timeout = GLib.timeout_add_seconds(3, self.charge_filament)
                         self.check_filament = False
                     elif self._screen.filament_none == False and data[x]['filament_detected'] == True:
                         self.check_filament = True
-                        if self.flow_timeout is not None:
-                            GLib.source_remove(self.flow_timeout)
-                            self.flow_timeout = None
-                        return
+                        if self.check_timeout is not None:
+                            GLib.source_remove(self.check_timeout)
+                            self.check_timeout = None
 
         for x in self._printer.get_tools():
             if x in self.buttons['extruder']:
