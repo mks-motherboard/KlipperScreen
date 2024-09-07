@@ -55,13 +55,13 @@ class ZCalibratePanel(ScreenPanel):
                 and not self._printer.get_config_section("stepper_z")['endstop_pin'].startswith("probe"):
             self._add_button("Endstop", "endstop", pobox)
             functions.append("endstop")
-        if self.probe:
-            self._add_button("Probe", "probe", pobox)
-            functions.append("probe")
-        if self._printer.config_section_exists("bed_mesh") and "probe" not in functions:
-            # This is used to do a manual bed mesh if there is no probe
-            self._add_button("Bed mesh", "mesh", pobox)
-            functions.append("mesh")
+        # if self.probe:
+        #     self._add_button("Probe", "probe", pobox)
+        #     functions.append("probe")
+        # if self._printer.config_section_exists("bed_mesh") and "probe" not in functions:
+        #     # This is used to do a manual bed mesh if there is no probe
+        #     self._add_button("Bed mesh", "mesh", pobox)
+        #     functions.append("mesh")
         if "delta" in self._printer.get_config_section("printer")['kinematics']:
             if "probe" in functions:
                 self._add_button("Delta Automatic", "delta", pobox)
