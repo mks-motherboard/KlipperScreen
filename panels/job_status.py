@@ -807,7 +807,10 @@ class JobStatusPanel(ScreenPanel):
                 endstop = (self._printer.config_section_exists("stepper_z") and
                            not self._printer.get_config_section("stepper_z")['endstop_pin'].startswith("probe"))
                 if endstop:
-                    self.buttons['button_grid'].attach(self.buttons["save_offset_endstop"], 0, 0, 1, 1)
+                    if self._printer.config_section_exists("extruder1"):
+                        self.buttons['button_grid'].attach(self.buttons["save_offset_endstop"], 0, 0, 1, 1)
+                    else:
+                        self.buttons['button_grid'].attach(self.buttons["save_offset_endstop"], 1, 0, 1, 1)
                 else:
                     self.buttons['button_grid'].attach(Gtk.Label(""), 0, 0, 1, 1)
                 if self._printer.config_section_exists("extruder1"):
