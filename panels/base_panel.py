@@ -19,12 +19,14 @@ class BasePanel(ScreenPanel):
         super().__init__(screen, title)
         self.current_panel = None
         self.time_min = -1
+        self.time_sec = -1
         self.time_format = self._config.get_main_config().getboolean("24htime", True)
         self.time_update = None
         self.titlebar_items = []
         self.titlebar_name_type = None
         self.network_interfaces = netifaces.interfaces()
         self.interface = None
+        self.title = title
         gws = netifaces.gateways()
         if "default" in gws and netifaces.AF_INET in gws["default"]:
             self.interface = gws["default"][netifaces.AF_INET][1]
@@ -311,6 +313,7 @@ class BasePanel(ScreenPanel):
             self.buttons_showing['printer_select'] = False
 
     def set_title(self, title):
+        self.title = title
         ifadd = netifaces.ifaddresses(self.interface)
         if not title:
             if netifaces.AF_INET in ifadd and len(ifadd[netifaces.AF_INET]) > 0:
@@ -330,10 +333,34 @@ class BasePanel(ScreenPanel):
             self.titlelbl.set_label(f"{self._screen.connecting_to_printer} | {title}    IP: {ifadd[netifaces.AF_INET][0]['addr']}")
         else:
             self.titlelbl.set_label(f"{self._screen.connecting_to_printer} | {title}")
+    
+    def update_title(self):
+        ifadd = netifaces.ifaddresses(self.interface)
+        if not self.title:
+            if netifaces.AF_INET in ifadd and len(ifadd[netifaces.AF_INET]) > 0:
+                self.titlelbl.set_label(f"{self._screen.connecting_to_printer}  IP: {ifadd[netifaces.AF_INET][0]['addr']}")
+            else:
+                self.titlelbl.set_label(f"{self._screen.connecting_to_printer}")
+            return
+        try:
+            env = Environment(extensions=["jinja2.ext.i18n"], autoescape=True)
+            env.install_gettext_translations(self._config.get_lang())
+            j2_temp = env.from_string(self.title)
+            self.title = j2_temp.render()
+        except Exception as e:
+            logging.debug(f"Error parsing jinja for title: {self.title}\n{e}")
+
+        if netifaces.AF_INET in ifadd and len(ifadd[netifaces.AF_INET]) > 0:    
+            self.titlelbl.set_label(f"{self._screen.connecting_to_printer} | {self.title}    IP: {ifadd[netifaces.AF_INET][0]['addr']}")
+        else:
+            self.titlelbl.set_label(f"{self._screen.connecting_to_printer} | {self.title}")    
 
     def update_time(self):
         now = datetime.now()
         confopt = self._config.get_main_config().getboolean("24htime", True)
+        if now.second != self.time_sec:
+            self.update_title()
+            self.time_sec = now.second
         if now.minute != self.time_min or self.time_format != confopt:
             if confopt:
                 self.control['time'].set_text(f'{now:%H:%M }')
