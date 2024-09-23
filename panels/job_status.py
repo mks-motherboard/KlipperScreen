@@ -541,7 +541,7 @@ class JobStatusPanel(ScreenPanel):
                 self._printer.set_dev_stat(x, "filament_detected", data[x]['filament_detected'])
                 if self._printer.get_stat(x, "enabled"):
                     if self._screen.filament_none == False and data[x]['filament_detected'] == False:
-                        self.check_timeout = GLib.timeout_add_seconds(3, self.charge_filament)
+                        self.check_timeout = GLib.timeout_add_seconds(12, self.charge_filament)
                         self.check_filament = False
                     elif self._screen.filament_none == False and data[x]['filament_detected'] == True:
                         self.check_filament = True
