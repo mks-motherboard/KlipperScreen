@@ -111,6 +111,7 @@ class KlipperScreen(Gtk.Window):
         self.panels_reinit = []
         self.print_mode_buf = ''
         self.print_mode_mark =False
+        self.print_temp_mark =False
 
         self.allow_poweroff = True
         self.poweroff_filename = ""
@@ -691,6 +692,7 @@ class KlipperScreen(Gtk.Window):
                 self._ws.klippy.gcode_script("ACTIVATE_PRIMARY_MODE")
             self.printer.set_stat("display_status", "message")
             self.print_mode_mark = True
+            self.print_temp_mark = True
         if self.filament_none:
             self.filament_none = False
             script = {"script": "M117 Printing..."}
