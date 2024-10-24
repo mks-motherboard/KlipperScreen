@@ -944,7 +944,7 @@ class JobStatusPanel(ScreenPanel):
             msg = " "
         else:
             T1_Temp = self._printer.get_dev_stat("extruder", "target")
-            if self._screen.print_temp_mark == True and T1_Temp > 170:
+            if self._screen.print_temp_mark == True and T1_Temp > 170 and (self._gtk.print_mode_type == 'COPY' or self._gtk.print_mode_type == 'MIRROR'):
                 self._screen.print_temp_mark = False
                 self._screen._ws.klippy.gcode_script(f"M109 T1 S{T1_Temp}")
             if self._printer.config_section_exists("extruder1") and msg in 'Printing...' and self._screen.print_mode_mark == True:
