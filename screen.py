@@ -816,6 +816,10 @@ class KlipperScreen(Gtk.Window):
             self.printer.process_update({'webhooks': {'state': "ready"}})
         elif action == "notify_status_update" and self.printer.state != "shutdown":
             self.printer.process_update(data)
+            T1_Temp = self.printer.get_dev_stat("extruder", "target")
+            if self.print_temp_mark == True and T1_Temp > 170 and (self.gtk.print_mode_type == 'COPY' or self.gtk.print_mode_type == 'MIRROR'):
+                self.print_temp_mark = False
+                self._ws.klippy.gcode_script(f"M109 T1 S{T1_Temp}")
             if 'manual_probe' in data and data['manual_probe']['is_active'] and 'zoffset' not in self._cur_panels:
                 self.show_panel('zoffset', "zcalibrate", None, 1, False)
         elif action == "notify_filelist_changed":
