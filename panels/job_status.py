@@ -947,16 +947,5 @@ class JobStatusPanel(ScreenPanel):
             if self._screen.print_temp_mark == True and T1_Temp > 170 and (self._gtk.print_mode_type == 'COPY' or self._gtk.print_mode_type == 'MIRROR'):
                 self._screen.print_temp_mark = False
                 self._screen._ws.klippy.gcode_script(f"M109 T1 S{T1_Temp}")
-            if self._printer.config_section_exists("extruder1") and msg in 'Printing...' and self._screen.print_mode_mark == True:
-                self._screen.print_mode_buf = self._gtk.print_mode_type
-                self._screen.print_mode_mark = False
-                if self._gtk.print_mode_type == 'PRIMARY':
-                    self._screen._ws.klippy.gcode_script("ACTIVATE_PRIMARY_MODE")
-                elif self._gtk.print_mode_type == 'COPY':
-                    self._screen._ws.klippy.gcode_script("ACTIVATE_COPY_MODE")
-                    self._screen._ws.klippy.gcode_script("M117 COPY MODE")
-                elif self._gtk.print_mode_type == 'MIRROR':
-                    self._screen._ws.klippy.gcode_script("ACTIVATE_MIRROR_MODE")
-                    self._screen._ws.klippy.gcode_script("M117 MIRROR MODE")
         self.labels['lcdmessage'].set_label(f"{msg}")
 

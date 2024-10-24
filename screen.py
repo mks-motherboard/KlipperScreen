@@ -110,7 +110,6 @@ class KlipperScreen(Gtk.Window):
         self.confirm = None
         self.panels_reinit = []
         self.print_mode_buf = ''
-        self.print_mode_mark =False
         self.print_temp_mark =False
 
         self.allow_poweroff = True
@@ -687,11 +686,14 @@ class KlipperScreen(Gtk.Window):
 
     def state_printing(self):
         if self.printer.config_section_exists("extruder1"):
-            if self.gtk.print_mode_type == 'PRIMARY' and self.print_mode_buf != 'PRIMARY':
-                self.print_mode_buf = 'PRIMARY'
-                self._ws.klippy.gcode_script("ACTIVATE_PRIMARY_MODE")
-            self.printer.set_stat("display_status", "message")
-            self.print_mode_mark = True
+            if self.gtk.print_mode_type != self.print_mode_buf:
+                self.print_mode_buf = self.gtk.print_mode_type
+                if self.gtk.print_mode_type == 'PRIMARY':
+                    self._ws.klippy.gcode_script("SET_PRIMARY_MODE")
+                elif self.gtk.print_mode_type == 'COPY':
+                    self._ws.klippy.gcode_script("SET_COPY_MODE")
+                elif self.gtk.print_mode_type == 'MIRROR':
+                    self._ws.klippy.gcode_script("SET_MIRROR_MODE")
             self.print_temp_mark = True
         if self.filament_none:
             self.filament_none = False
