@@ -164,6 +164,7 @@ class JobStatusPanel(ScreenPanel):
         self.buttons.update(buttons)
 
         self.labels['temp_grid'] = Gtk.Grid()
+        self.labels['temp_bed'] = Gtk.Grid()
         nlimit = 2 if self._screen.width <= 480 else 3
         n = 0
         self.buttons['extruder'] = {}
@@ -180,6 +181,10 @@ class JobStatusPanel(ScreenPanel):
                 self.buttons['extruder'][extruder].set_halign(Gtk.Align.START)
             self.labels['temp_grid'].attach(self.buttons['extruder'][self.current_extruder], n, 0, 1, 1)
             n += 1
+            if self._printer.config_section_exists("extruder1"):
+                self.labels['temp_grid'].attach(self.buttons['extruder']['extruder1'], n, 0, 1, 1)
+                n += 1
+                self.labels['temp_grid'].set_column_homogeneous(True)
         else:
             self.current_extruder = None
         self.buttons['heater'] = {}
@@ -191,7 +196,7 @@ class JobStatusPanel(ScreenPanel):
                                                          {"panel": "temperature", "name": _("Temperature"),
                                                           'extra': 'heater_bed'})
             self.buttons['heater']['heater_bed'].set_halign(Gtk.Align.START)
-            self.labels['temp_grid'].attach(self.buttons['heater']['heater_bed'], n, 0, 1, 1)
+            self.labels['temp_bed'].attach(self.buttons['heater']['heater_bed'], 0, 0, 1, 1)
             n += 1
         for dev in self._printer.get_heaters():
             if n >= nlimit:
@@ -248,10 +253,15 @@ class JobStatusPanel(ScreenPanel):
         if self._printer.config_section_exists("extruder1"):
             ep.attach(self.buttons['printmode'], 2, 0, 2, 1)
 
+        extru = Gtk.Grid()
+        extru.set_column_homogeneous(True)
+        extru.attach(self.labels['temp_grid'], 0, 0, 1, 1)
+        extru.attach(self.labels['temp_bed'], 1, 0, 1, 1)
+
         info = Gtk.Grid()
         info.set_row_homogeneous(True)
         info.get_style_context().add_class("printing-info")
-        info.attach(self.labels['temp_grid'], 0, 0, 1, 1)
+        info.attach(extru, 0, 0, 1, 1)
         info.attach(szfe, 0, 1, 1, 2)
         info.attach(ep, 0, 3, 1, 1)
         info.attach(self.buttons['left'], 0, 4, 1, 1)
