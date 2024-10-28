@@ -164,7 +164,6 @@ class JobStatusPanel(ScreenPanel):
         self.buttons.update(buttons)
 
         self.labels['temp_grid'] = Gtk.Grid()
-        self.labels['temp_bed'] = Gtk.Grid()
         nlimit = 2 if self._screen.width <= 480 else 3
         n = 0
         self.buttons['extruder'] = {}
@@ -196,7 +195,8 @@ class JobStatusPanel(ScreenPanel):
                                                          {"panel": "temperature", "name": _("Temperature"),
                                                           'extra': 'heater_bed'})
             self.buttons['heater']['heater_bed'].set_halign(Gtk.Align.START)
-            self.labels['temp_bed'].attach(self.buttons['heater']['heater_bed'], 0, 0, 1, 1)
+            if self._printer.config_section_exists("extruder1") == False:
+                self.labels['temp_grid'].attach(self.buttons['heater']['heater_bed'], n, 0, 1, 1)
             n += 1
         for dev in self._printer.get_heaters():
             if n >= nlimit:
@@ -238,34 +238,59 @@ class JobStatusPanel(ScreenPanel):
                                 n += 1
                                 break
 
-        szfe = Gtk.Grid()
-        szfe.set_column_homogeneous(True)
-        szfe.attach(self.buttons['speed'], 0, 0, 3, 1)
-        szfe.attach(self.buttons['z'], 2, 0, 2, 1)
-        if self._printer.get_tools():
-            szfe.attach(self.buttons['extrusion'], 0, 1, 3, 1)
-        if self._printer.get_fans():
-            szfe.attach(self.buttons['fan'], 2, 1, 2, 1)
-
-        ep = Gtk.Grid()
-        ep.set_column_homogeneous(True)
-        ep.attach(self.buttons['elapsed'], 0, 0, 3, 1)
         if self._printer.config_section_exists("extruder1"):
-            ep.attach(self.buttons['printmode'], 2, 0, 2, 1)
+            szfe = Gtk.Grid()
+            szfe.set_column_homogeneous(True)
+            szfe.attach(self.buttons['heater']['heater_bed'], 0, 0, 3, 1)
+            szfe.attach(self.buttons['z'], 2, 0, 2, 1)
+            if self._printer.get_tools():
+                szfe.attach(self.buttons['speed'], 0, 1, 3, 1)
+            if self._printer.get_fans():
+                szfe.attach(self.buttons['fan'], 2, 1, 2, 1)
 
-        extru = Gtk.Grid()
-        extru.set_column_homogeneous(True)
-        extru.attach(self.labels['temp_grid'], 0, 0, 1, 1)
-        extru.attach(self.labels['temp_bed'], 1, 0, 1, 1)
+            ep = Gtk.Grid()
+            ep.set_column_homogeneous(True)
+            ep.attach(self.buttons['extrusion'], 0, 0, 3, 1)
+            if self._printer.config_section_exists("extruder1"):
+                ep.attach(self.buttons['printmode'], 2, 0, 2, 1)
 
-        info = Gtk.Grid()
-        info.set_row_homogeneous(True)
-        info.get_style_context().add_class("printing-info")
-        info.attach(extru, 0, 0, 1, 1)
-        info.attach(szfe, 0, 1, 1, 2)
-        info.attach(ep, 0, 3, 1, 1)
-        info.attach(self.buttons['left'], 0, 4, 1, 1)
-        self.status_grid = info
+            elapse = Gtk.Grid()
+            elapse.set_column_homogeneous(True)
+            elapse.attach(self.buttons['elapsed'], 0, 0, 3, 1)
+            elapse.attach(self.buttons['left'], 2, 0, 2, 1)
+
+            info = Gtk.Grid()
+            info.set_row_homogeneous(True)
+            info.get_style_context().add_class("printing-info")
+            info.attach(self.labels['temp_grid'], 0, 0, 1, 1)
+            info.attach(szfe, 0, 1, 1, 2)
+            info.attach(ep, 0, 3, 1, 1)
+            info.attach(elapse, 0, 4, 1, 1)
+            self.status_grid = info
+        else:
+            szfe = Gtk.Grid()
+            szfe.set_column_homogeneous(True)
+            szfe.attach(self.buttons['speed'], 0, 0, 3, 1)
+            szfe.attach(self.buttons['z'], 2, 0, 2, 1)
+            if self._printer.get_tools():
+                szfe.attach(self.buttons['extrusion'], 0, 1, 3, 1)
+            if self._printer.get_fans():
+                szfe.attach(self.buttons['fan'], 2, 1, 2, 1)
+
+            ep = Gtk.Grid()
+            ep.set_column_homogeneous(True)
+            ep.attach(self.buttons['elapsed'], 0, 0, 3, 1)
+            if self._printer.config_section_exists("extruder1"):
+                ep.attach(self.buttons['printmode'], 2, 0, 2, 1)
+
+            info = Gtk.Grid()
+            info.set_row_homogeneous(True)
+            info.get_style_context().add_class("printing-info")
+            info.attach(self.labels['temp_grid'], 0, 0, 1, 1)
+            info.attach(szfe, 0, 1, 1, 2)
+            info.attach(ep, 0, 3, 1, 1)
+            info.attach(self.buttons['left'], 0, 4, 1, 1)
+            self.status_grid = info
 
     def create_extrusion_grid(self, widget=None):
         goback = self._gtk.Button("back", None, "color1", self.bts, Gtk.PositionType.TOP, False)
@@ -639,7 +664,10 @@ class JobStatusPanel(ScreenPanel):
                 self.fans[fan]['speed'] = f"{self._printer.get_fan_speed(fan) * 100:3.0f}%"
                 fan_label += f" {self.fans[fan]['name']}{self.fans[fan]['speed']}"
         if fan_label:
-            self.buttons['fan'].set_label(fan_label[:12])
+            if self._printer.config_section_exists("extruder1"):
+                self.buttons['fan'].set_label(fan_label[:15])
+            else:
+                self.buttons['fan'].set_label(fan_label[:12])
         if self._printer.config_section_exists("extruder1"):
             if self._gtk.print_mode_type == 'PRIMARY':
                  self.labels['printmodetype'] = Gtk.Label(_("PRIMARY"))
