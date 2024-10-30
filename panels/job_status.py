@@ -178,7 +178,10 @@ class JobStatusPanel(ScreenPanel):
                                                            {"panel": "temperature", "name": _("Temperature"),
                                                             'extra': self.current_extruder})
                 self.buttons['extruder'][extruder].set_halign(Gtk.Align.START)
-            self.labels['temp_grid'].attach(self.buttons['extruder'][self.current_extruder], n, 0, 1, 1)
+            if self._printer.config_section_exists("extruder1"):
+                self.labels['temp_grid'].attach(self.buttons['extruder']['extruder'], n, 0, 1, 1)
+            else:
+                self.labels['temp_grid'].attach(self.buttons['extruder'][self.current_extruder], n, 0, 1, 1)
             n += 1
             if self._printer.config_section_exists("extruder1"):
                 self.labels['temp_grid'].attach(self.buttons['extruder']['extruder1'], n, 0, 1, 1)
