@@ -609,7 +609,7 @@ class JobStatusPanel(ScreenPanel):
         self.update_message()
 
         with contextlib.suppress(KeyError):
-            if data["toolhead"]["extruder"] != self.current_extruder:
+            if data["toolhead"]["extruder"] != self.current_extruder and self._printer.config_section_exists("extruder1") == False:
                 self.labels['temp_grid'].remove_column(0)
                 self.labels['temp_grid'].insert_column(0)
                 self.current_extruder = data["toolhead"]["extruder"]
