@@ -72,6 +72,11 @@ class ZCalibratePanel(ScreenPanel):
             self._add_button("Delta Manual", "delta_manual", pobox)
             functions.append("delta_manual")
 
+        probe_config = self._printer.get_config_section("probe")
+        if "zmax_pin" in probe_config.keys():
+            self._add_button("Probe_zmax", "probe_zmax", pobox)
+            functions.append("probe_zmax")
+
         logging.info(f"Available functions for calibration: {functions}")
 
         self.labels['popover'] = Gtk.Popover()
@@ -144,6 +149,9 @@ class ZCalibratePanel(ScreenPanel):
         if method == "probe":
             self._move_to_position()
             self._screen._ws.klippy.gcode_script(KlippyGcodes.PROBE_CALIBRATE)
+            self._screen._ws.klippy.gcode_script(KlippyGcodes.ACCEPT)
+        elif method == "probe_zmax":
+            self._screen._ws.klippy.gcode_script("ZMAX_PROBE_CALIBRATE SAVE=1")
             self._screen._ws.klippy.gcode_script(KlippyGcodes.ACCEPT)
         elif method == "mesh":
             self._screen._ws.klippy.gcode_script("BED_MESH_CALIBRATE")
