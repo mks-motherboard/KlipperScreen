@@ -331,6 +331,10 @@ class PrintPanel(ScreenPanel):
             return
         logging.info(f"Starting print: {filename}")
         self._screen._ws.klippy.print_start(filename)
+        self._screen.filament_none = False
+        self._screen.check_filament_time = None
+        self._screen.check_filament = [True,True]
+        self._screen.check_filament_cnt = 0
 
     def delete_file(self, filename):
         directory = os.path.join("gcodes", os.path.dirname(filename)) if os.path.dirname(filename) else "gcodes"

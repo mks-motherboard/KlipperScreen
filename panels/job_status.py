@@ -28,7 +28,6 @@ class JobStatusPanel(ScreenPanel):
         self.x_offset = self.x_offsetbak = float(self._printer.data["gcode_move"]["offset_position"][0])
         self.y_offset = self.y_offsetbak = float(self._printer.data["gcode_move"]["offset_position"][1])
         self.z_offset = self.z_offsetbak = float(self._printer.data["gcode_move"]["offset_position"][2])
-        self.check_filament = True
         self.req_speed = 0
         self.f_layer_h = self.layer_h = 1
         self.oheight = 0
@@ -494,6 +493,10 @@ class JobStatusPanel(ScreenPanel):
                 self._screen._send_action(None, "printer.gcode.script", script)
             self._screen._ws.klippy.print_start(self.filename)
             self.new_print()
+            self._screen.filament_none = False
+            self._screen.check_filament_time = None
+            self._screen.check_filament = [True, True]
+            self._screen.check_filament_cnt = 0
 
     def resume(self, widget):
         self._screen._ws.klippy.print_resume()
@@ -571,21 +574,6 @@ class JobStatusPanel(ScreenPanel):
             return
         elif action != "notify_status_update":
             return
-        if self._screen.filament_none == True:
-            return
-
-        for x in self._printer.get_filament_sensors():
-            if x in data and 'filament_detected' in data[x]:
-                self._printer.set_dev_stat(x, "filament_detected", data[x]['filament_detected'])
-                if self._printer.get_stat(x, "enabled"):
-                    if self._screen.filament_none == False and data[x]['filament_detected'] == False:
-                        self.check_timeout = GLib.timeout_add_seconds(12, self.charge_filament)
-                        self.check_filament = False
-                    elif self._screen.filament_none == False and data[x]['filament_detected'] == True:
-                        self.check_filament = True
-                        if self.check_timeout is not None:
-                            GLib.source_remove(self.check_timeout)
-                            self.check_timeout = None
 
         for x in self._printer.get_tools():
             if x in self.buttons['extruder']:
@@ -973,11 +961,6 @@ class JobStatusPanel(ScreenPanel):
 
     def update_progress(self):
         self.labels['progress_text'].set_label(f"{self.progress * 100:.0f}%")
-
-    def charge_filament(self):
-        if self.check_filament == False:
-            self._screen.filament_none = True
-            self._screen._ws.klippy.print_pause()
 
     def update_message(self):
         msg = self._printer.get_stat("display_status", "message")

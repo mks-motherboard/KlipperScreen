@@ -118,6 +118,9 @@ class KlipperScreen(Gtk.Window):
         self.was_interrupted = False
 
         self.filament_none = False
+        self.check_filament_time = None
+        self.check_filament = [True,True]
+        self.check_filament_cnt = 0
 
         configfile = os.path.normpath(os.path.expanduser(args.configfile))
 
@@ -796,6 +799,73 @@ class KlipperScreen(Gtk.Window):
     def change_nozzle_size(self, *args):
         self._ws.klippy.gcode_script(f"SET_NOZZLE_SIZE S={args[0]}")
 
+    def charge_filament(self):
+        self.check_filament_time = None
+        T0_Temp = self.printer.get_dev_stat("extruder", "target")
+        T1_Temp = self.printer.get_dev_stat("extruder1", "target")
+        T0_CUTemp = self.printer.get_dev_stat("extruder", "temperature")
+        T1_CUTemp = self.printer.get_dev_stat("extruder1", "temperature")
+        if self.check_filament_cnt == 5 and T1_CUTemp >= T1_Temp and T1_Temp > 100:
+            self.check_filament_cnt = 0
+            self._ws.klippy.gcode_script("M104 T0 S0")
+            self._ws.klippy.gcode_script("RESUME")
+        if self.check_filament_cnt == 6 and T0_CUTemp >= T0_Temp and T0_Temp > 100:
+            self.check_filament_cnt = 0
+            self._ws.klippy.gcode_script("M104 T1 S0")
+            self._ws.klippy.gcode_script("RESUME")
+        ps = self.printer.get_stat("print_stats")
+        if 'print_duration' in ps:
+            use_print_duration = ps['print_duration']
+        if use_print_duration <= 0 or ps['state'] != "printing":
+            return
+        num = 0
+        for x in self.printer.get_filament_sensors():
+            filamentdata = self.apiclient.send_request("printer/objects/query?" + x)
+            if x in filamentdata['result']['status'].keys() and 'filament_detected' in filamentdata['result']['status'][x]:
+                self.check_filament[num] = filamentdata['result']['status'][x]['filament_detected']
+                num += 1
+        if self.check_filament[0] == False or self.check_filament[1] == False:
+            if self.printer.get_tools():
+                self.current_extruder = self.printer.get_stat("toolhead", "extruder")
+            if self.printer.config_section_exists("extruder1") and self.gtk.print_mode_type == 'PRIMARY':
+                if self.check_filament[0] == False and self.check_filament[1] == False:
+                    self.check_filament_cnt += 1
+                    if self.check_filament_cnt > 3:
+                        self.check_filament_cnt = 0
+                        self.check_filament = [True, True]
+                        self.filament_none = True
+                        self._ws.klippy.print_pause()
+                elif self.check_filament[0] == False and self.check_filament[1] and self.current_extruder == 'extruder':
+                    if self.check_filament_cnt > 3 and self.check_filament_cnt < 5:
+                        self.check_filament_cnt = 5
+                        self._ws.klippy.print_pause()
+                        self._ws.klippy.gcode_script("T0")
+                        self._ws.klippy.gcode_script("T1")
+                        self._ws.klippy.gcode_script(f"SET_HEATER_TEMPERATURE HEATER=extruder1 TARGET={T0_Temp}")
+                        self._ws.klippy.gcode_script(f"TEMPERATURE_WAIT SENSOR=extruder MINIMUM={T0_Temp} MAXIMUM={T0_Temp+10}")
+                        self.show_popup_message(_("E1 filament is empty, switch to E2"), level=1)
+                    elif self.check_filament_cnt <= 3:
+                        self.check_filament_cnt += 1
+                elif self.check_filament[0] and self.check_filament[1] == False and self.current_extruder == 'extruder1':
+
+                    if self.check_filament_cnt > 3 and self.check_filament_cnt < 6:
+                        self.check_filament_cnt = 6
+                        self._ws.klippy.print_pause()
+                        T1_Temp = self.printer.get_dev_stat("extruder1", "target")
+                        self._ws.klippy.gcode_script("T1")
+                        self._ws.klippy.gcode_script("T0")
+                        self._ws.klippy.gcode_script(f"SET_HEATER_TEMPERATURE HEATER=extruder TARGET={T1_Temp}")
+                        self._ws.klippy.gcode_script(f"TEMPERATURE_WAIT SENSOR=extruder MINIMUM={T1_Temp} MAXIMUM={T1_Temp+10}")
+                        self.show_popup_message(_("E2 filament is empty, switch to E1"), level=1)
+                    elif self.check_filament_cnt <= 3:
+                        self.check_filament_cnt += 1
+            else:
+                self.check_filament_cnt += 1
+                if self.check_filament_cnt > 3:
+                    self.check_filament_cnt = 0
+                    self.filament_none = True
+                    self._ws.klippy.print_pause()
+
     def _websocket_callback(self, action, data):
         if self.connecting:
             return
@@ -812,6 +882,8 @@ class KlipperScreen(Gtk.Window):
             if self.print_temp_mark == True and T1_Temp > 170 and (self.gtk.print_mode_type == 'COPY' or self.gtk.print_mode_type == 'MIRROR'):
                 self.print_temp_mark = False
                 self._ws.klippy.gcode_script(f"M109 T1 S{T1_Temp}")
+            if self.check_filament_time is None:
+                self.check_filament_time = GLib.timeout_add_seconds(3, self.charge_filament)
             if 'manual_probe' in data and data['manual_probe']['is_active'] and 'zoffset' not in self._cur_panels:
                 self.show_panel('zoffset', "zcalibrate", None, 1, False)
         elif action == "notify_filelist_changed":
@@ -1030,6 +1102,7 @@ class KlipperScreen(Gtk.Window):
                 self.print_mode_buf = self.gtk.print_mode_type
                 if self.gtk.print_mode_type == 'PRIMARY':
                     self._ws.klippy.gcode_script("SET_PRIMARY_MODE")
+                    self._ws.klippy.gcode_script("ACTIVATE_PRIMARY_MODE")
                 elif self.gtk.print_mode_type == 'COPY':
                     self._ws.klippy.gcode_script("SET_COPY_MODE")
                 elif self.gtk.print_mode_type == 'MIRROR':
