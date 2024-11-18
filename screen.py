@@ -841,8 +841,7 @@ class KlipperScreen(Gtk.Window):
                         self._ws.klippy.print_pause()
                         self._ws.klippy.gcode_script("T0")
                         self._ws.klippy.gcode_script("T1")
-                        self._ws.klippy.gcode_script(f"SET_HEATER_TEMPERATURE HEATER=extruder1 TARGET={T0_Temp}")
-                        self._ws.klippy.gcode_script(f"TEMPERATURE_WAIT SENSOR=extruder MINIMUM={T0_Temp} MAXIMUM={T0_Temp+10}")
+                        self._ws.klippy.gcode_script(f"M109 T1 S{T0_Temp}")
                         self.show_popup_message(_("E1 filament is empty, switch to E2"), level=1)
                     elif self.check_filament_cnt <= 3:
                         self.check_filament_cnt += 1
@@ -854,8 +853,7 @@ class KlipperScreen(Gtk.Window):
                         T1_Temp = self.printer.get_dev_stat("extruder1", "target")
                         self._ws.klippy.gcode_script("T1")
                         self._ws.klippy.gcode_script("T0")
-                        self._ws.klippy.gcode_script(f"SET_HEATER_TEMPERATURE HEATER=extruder TARGET={T1_Temp}")
-                        self._ws.klippy.gcode_script(f"TEMPERATURE_WAIT SENSOR=extruder MINIMUM={T1_Temp} MAXIMUM={T1_Temp+10}")
+                        self._ws.klippy.gcode_script(f"M109 T0 S{T1_Temp}")
                         self.show_popup_message(_("E2 filament is empty, switch to E1"), level=1)
                     elif self.check_filament_cnt <= 3:
                         self.check_filament_cnt += 1
