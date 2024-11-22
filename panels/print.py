@@ -19,6 +19,7 @@ class PrintPanel(ScreenPanel):
     cur_directory = "gcodes"
     dir_panels = {}
     filelist = {'gcodes': {'directories': [], 'files': []}}
+    usb_dir = {}
 
     def __init__(self, screen, title):
         super().__init__(screen, title)
@@ -355,6 +356,8 @@ class PrintPanel(ScreenPanel):
             if self.cur_directory == cur_dir:
                 self.change_dir(None, parent_dir)
 
+            if 'usb' in cur_dir or 'USB' in cur_dir:
+                self.usb_dir = {}
             del self.filelist[cur_dir]
             self.filelist[parent_dir]['directories'].pop(self.filelist[parent_dir]['directories'].index(cur_dir))
             self.dir_panels[parent_dir].remove(self.directories[cur_dir])
@@ -396,6 +399,25 @@ class PrintPanel(ScreenPanel):
         flist = sorted(self._screen.files.get_file_list(), key=lambda item: '/' in item)
         for file in flist:
             GLib.idle_add(self.add_file, file)
+        for dir_path, dir_names, files in os.walk("/home/mks/printer_data/gcodes", followlinks=True):
+            ext = 'USB'
+            ext1 = 'usb'
+            for index, string in enumerate(dir_names):
+                if (ext in string or ext1 in string ) and (ext not in self.filelist['gcodes']['directories'] or ext1 not in self.filelist['gcodes']['directories']):
+                    self.add_directory('gcodes/' + dir_names[index])
+                    self.usb_dir = '/home/mks/printer_data/gcodes/' + dir_names[index]
+                    break
+        if len(self.usb_dir) > 0:
+            if not os.path.exists(self.usb_dir):
+                cur_dir = self.usb_dir.replace("/home/mks/printer_data/", "")
+                self.usb_dir = {}
+                parent_dir = self.cur_directory
+                del self.filelist[cur_dir]
+                self.filelist[parent_dir]['directories'].pop(self.filelist[parent_dir]['directories'].index(cur_dir))
+                self.dir_panels[parent_dir].remove(self.directories[cur_dir])
+                del self.directories[cur_dir]
+                del self.labels['directories'][cur_dir]
+                self.dir_panels[parent_dir].show_all()
         return False
 
     def update_file(self, filename):
@@ -424,6 +446,25 @@ class PrintPanel(ScreenPanel):
 
     def _refresh_files(self, widget=None):
         self._files.refresh_files()
+        for dir_path, dir_names, files in os.walk("/home/mks/printer_data/gcodes", followlinks=True):
+            ext = 'USB'
+            ext1 = 'usb'
+            for index, string in enumerate(dir_names):
+                if (ext in string or ext1 in string ) and (ext not in self.filelist['gcodes']['directories'] or ext1 not in self.filelist['gcodes']['directories']):
+                    self.add_directory('gcodes/' + dir_names[index])
+                    self.usb_dir = '/home/mks/printer_data/gcodes/' + dir_names[index]
+                    break
+        if len(self.usb_dir) > 0:
+            if not os.path.exists(self.usb_dir):
+                cur_dir = self.usb_dir.replace("/home/mks/printer_data/", "")
+                self.usb_dir = {}
+                parent_dir = self.cur_directory
+                del self.filelist[cur_dir]
+                self.filelist[parent_dir]['directories'].pop(self.filelist[parent_dir]['directories'].index(cur_dir))
+                self.dir_panels[parent_dir].remove(self.directories[cur_dir])
+                del self.directories[cur_dir]
+                del self.labels['directories'][cur_dir]
+                self.dir_panels[parent_dir].show_all()
         return False
 
     def show_rename(self, widget, fullpath):
