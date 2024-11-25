@@ -300,5 +300,8 @@ class BedMeshPanel(ScreenPanel):
         self._screen._ws.klippy.gcode_script(KlippyGcodes.bed_mesh_save(profile))
 
     def send_remove_mesh(self, widget, profile):
+        if profile in 'default':
+            self._screen.show_popup_message(_("The default configuration cannot be deleted"), level=1)
+            return
         self._screen._ws.klippy.gcode_script(KlippyGcodes.bed_mesh_remove(profile))
         self.remove_profile(profile)
