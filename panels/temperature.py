@@ -406,9 +406,6 @@ class TemperaturePanel(ScreenPanel):
 
         if self.active_heater.startswith('extruder'):
             self._screen._ws.klippy.set_tool_temp(self._printer.get_tool_number(self.active_heater), temp)
-            if self._printer.config_section_exists("extruder1"):
-                if self.active_heater == 'extruder' and (self._gtk.print_mode_type == 'COPY' or self._gtk.print_mode_type == 'MIRROR'):
-                    self._screen._ws.klippy.set_tool_temp(self._printer.get_tool_number('extruder1'), temp)
         elif self.active_heater == "heater_bed":
             self._screen._ws.klippy.set_bed_temp(temp)
         elif self.active_heater.startswith('heater_generic '):

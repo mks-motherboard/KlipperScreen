@@ -58,8 +58,6 @@ class JobStatusPanel(ScreenPanel):
             self.labels[item].set_hexpand(True)
 
         self.labels['left'] = Gtk.Label(_("Left:"))
-        self.labels['printmode'] = Gtk.Label(_("printmode:"))
-        self.labels['printmodetype'] = Gtk.Label(_("PRIMARY"))
         self.labels['elapsed'] = Gtk.Label(_("Elapsed:"))
         self.labels['total'] = Gtk.Label(_("Total:"))
         self.labels['slicer'] = Gtk.Label(_("Slicer:"))
@@ -154,12 +152,10 @@ class JobStatusPanel(ScreenPanel):
             'fan': self._gtk.Button("fan", "-", None, self.bts, Gtk.PositionType.LEFT, 1),
             'elapsed': self._gtk.Button("clock", "-", None, self.bts, Gtk.PositionType.LEFT, 1),
             'left': self._gtk.Button("hourglass", "-", None, self.bts, Gtk.PositionType.LEFT, 1),
-            'printmode': self._gtk.Button("print", "-", None, self.bts, Gtk.PositionType.LEFT, 1),
         }
         for button in buttons:
             buttons[button].set_halign(Gtk.Align.START)
         buttons['fan'].connect("clicked", self.menu_item_clicked, "fan", {"panel": "fan", "name": _("Fan")})
-        # buttons['printmode'].connect("clicked", self.menu_item_clicked, "settings", {"panel": "settings", "name": "KlipperScreen"})
         self.buttons.update(buttons)
 
         self.labels['temp_grid'] = Gtk.Grid()
@@ -252,14 +248,8 @@ class JobStatusPanel(ScreenPanel):
 
             ep = Gtk.Grid()
             ep.set_column_homogeneous(True)
-            ep.attach(self.buttons['extrusion'], 0, 0, 3, 1)
-            if self._printer.config_section_exists("extruder1"):
-                ep.attach(self.buttons['printmode'], 2, 0, 2, 1)
-
-            elapse = Gtk.Grid()
-            elapse.set_column_homogeneous(True)
-            elapse.attach(self.buttons['elapsed'], 0, 0, 3, 1)
-            elapse.attach(self.buttons['left'], 2, 0, 2, 1)
+            ep.attach(self.buttons['elapsed'], 0, 0, 3, 1)
+            ep.attach(self.buttons['extrusion'], 2, 0, 2, 1)
 
             info = Gtk.Grid()
             info.set_row_homogeneous(True)
@@ -267,7 +257,7 @@ class JobStatusPanel(ScreenPanel):
             info.attach(self.labels['temp_grid'], 0, 0, 1, 1)
             info.attach(szfe, 0, 1, 1, 2)
             info.attach(ep, 0, 3, 1, 1)
-            info.attach(elapse, 0, 4, 1, 1)
+            info.attach(self.buttons['left'], 0, 4, 1, 1)
             self.status_grid = info
         else:
             szfe = Gtk.Grid()
@@ -282,8 +272,6 @@ class JobStatusPanel(ScreenPanel):
             ep = Gtk.Grid()
             ep.set_column_homogeneous(True)
             ep.attach(self.buttons['elapsed'], 0, 0, 3, 1)
-            if self._printer.config_section_exists("extruder1"):
-                ep.attach(self.buttons['printmode'], 2, 0, 2, 1)
 
             info = Gtk.Grid()
             info.set_row_homogeneous(True)
@@ -659,15 +647,6 @@ class JobStatusPanel(ScreenPanel):
                 self.buttons['fan'].set_label(fan_label[:15])
             else:
                 self.buttons['fan'].set_label(fan_label[:12])
-        if self._printer.config_section_exists("extruder1"):
-            if self._gtk.print_mode_type == 'PRIMARY':
-                 self.labels['printmodetype'] = Gtk.Label(_("PRIMARY"))
-            elif self._gtk.print_mode_type == 'COPY':
-                 self.labels['printmodetype'] = Gtk.Label(_("COPY"))
-            elif self._gtk.print_mode_type == 'MIRROR':
-                 self.labels['printmodetype'] = Gtk.Label(_("MIRROR"))
-            printmode_label = f"{self.labels['printmode'].get_text()}  {self.labels['printmodetype'].get_text()}"
-            self.buttons['printmode'].set_label(printmode_label)
         self.state_check()
         if self.state not in ["printing", "paused"]:
             return

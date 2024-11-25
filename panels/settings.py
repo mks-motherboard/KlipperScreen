@@ -32,8 +32,6 @@ class SettingsPanel(ScreenPanel):
         self.labels['settings_menu'].add(self.labels['settings'])
         for option in options:
             name = list(option)[0]
-            if self._printer.config_section_exists("extruder1") == False and name == 'print_mode':
-                continue
             self.add_option('settings', self.settings, name, option[name])
 
         self.labels['lang_menu'] = self._gtk.ScrolledWindow()

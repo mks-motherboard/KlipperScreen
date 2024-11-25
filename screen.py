@@ -109,7 +109,6 @@ class KlipperScreen(Gtk.Window):
         self.dialogs = []
         self.confirm = None
         self.panels_reinit = []
-        self.print_mode_buf = ''
         self.print_temp_mark =False
 
         self.allow_poweroff = True
@@ -827,7 +826,7 @@ class KlipperScreen(Gtk.Window):
         if self.check_filament[0] == False or self.check_filament[1] == False:
             if self.printer.get_tools():
                 self.current_extruder = self.printer.get_stat("toolhead", "extruder")
-            if self.printer.config_section_exists("extruder1") and self.gtk.print_mode_type == 'PRIMARY':
+            if self.printer.config_section_exists("extruder1") and ((T0_Temp and T1_Temp == 0) or (T1_Temp and T0_Temp == 0)):
                 if self.check_filament[0] == False and self.check_filament[1] == False:
                     self.check_filament_cnt += 1
                     if self.check_filament_cnt > 3:
@@ -876,10 +875,6 @@ class KlipperScreen(Gtk.Window):
             self.printer.process_update({'webhooks': {'state': "ready"}})
         elif action == "notify_status_update" and self.printer.state != "shutdown":
             self.printer.process_update(data)
-            T1_Temp = self.printer.get_dev_stat("extruder", "target")
-            if self.print_temp_mark == True and T1_Temp > 170 and (self.gtk.print_mode_type == 'COPY' or self.gtk.print_mode_type == 'MIRROR'):
-                self.print_temp_mark = False
-                self._ws.klippy.gcode_script(f"M109 T1 S{T1_Temp}")
             if self.check_filament_time is None:
                 self.check_filament_time = GLib.timeout_add_seconds(3, self.charge_filament)
             if 'manual_probe' in data and data['manual_probe']['is_active'] and 'zoffset' not in self._cur_panels:
@@ -1095,16 +1090,6 @@ class KlipperScreen(Gtk.Window):
         self.initialized = True
         self.reinit_count = 0
         self.initializing = False
-        if self.printer.config_section_exists("extruder1"):
-            if self.gtk.print_mode_type != self.print_mode_buf:
-                self.print_mode_buf = self.gtk.print_mode_type
-                if self.gtk.print_mode_type == 'PRIMARY':
-                    self._ws.klippy.gcode_script("SET_PRIMARY_MODE")
-                    self._ws.klippy.gcode_script("ACTIVATE_PRIMARY_MODE")
-                elif self.gtk.print_mode_type == 'COPY':
-                    self._ws.klippy.gcode_script("SET_COPY_MODE")
-                elif self.gtk.print_mode_type == 'MIRROR':
-                    self._ws.klippy.gcode_script("SET_MIRROR_MODE")
         return False
 
     def init_tempstore(self):

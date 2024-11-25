@@ -153,7 +153,7 @@ class KlipperScreenConfig:
                     'show_heater_power'
                 )
                 strs = (
-                    'default_printer', 'language', 'print_sort_dir', 'theme', 'screen_blanking', 'font_size', 'print_mode', 'nozzle_size',
+                    'default_printer', 'language', 'print_sort_dir', 'theme', 'screen_blanking', 'font_size', 'nozzle_size',
                     'print_estimate_method', 'screen_blanking', "screen_on_devices", "screen_off_devices",
                 )
                 numbers = (
@@ -251,12 +251,6 @@ class KlipperScreenConfig:
                     {"name": _("Large"), "value": "large"},
                     {"name": _("Extra Large"), "value": "extralarge"},
                     {"name": _("Maximum"), "value": "max"}]}},
-            {"print_mode": {
-                "section": "main", "name": _("Print Mode"), "type": "dropdown",
-                "value": "PRIMARY", "callback": screen.restart_ks, "options": [
-                    {"name": _("PRIMARY") + " " + _("(default)"), "value": "PRIMARY"},
-                    {"name": _("COPY"), "value": "COPY"},
-                    {"name": _("MIRROR"), "value": "MIRROR"}]}},
             {"nozzle_size": {
                 "section": "main", "name": _("Nozzle Size"), "type": "dropdown",
                 "value": "0.4", "callback": screen.change_nozzle_size, "options": [
