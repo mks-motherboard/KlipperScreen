@@ -163,9 +163,11 @@ class KlipperScreen(Gtk.Window):
             os.system("xsetroot  -cursor ks_includes/emptyCursor.xbm ks_includes/emptyCursor.xbm")
         self.base_panel.activate()
         if self._config.errors:
-            self.show_error_modal("Invalid config file", self._config.get_errors())
-            # Prevent this dialog from being destroyed
-            self.dialogs = []
+            errors_str = self._config.get_errors()
+            if 'print_mode' not in errors_str:
+                self.show_error_modal("Invalid config file", self._config.get_errors())
+                # Prevent this dialog from being destroyed
+                self.dialogs = []
         self.set_screenblanking_timeout(self._config.get_main_config().get('screen_blanking'))
 
         self.initial_connection()
