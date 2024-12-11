@@ -142,7 +142,7 @@ class OffsetPanel(ScreenPanel):
         self._screen._ws.klippy.gcode_script("G28")
         self._screen._ws.klippy.gcode_script("M104 T0 S200")
         self._screen._ws.klippy.gcode_script("M104 T1 S200")
-        self._screen._ws.klippy.gcode_script("M140 S70")
+        self._screen._ws.klippy.gcode_script("M140 S60")
 
     def update_graph(self, widget=None, profile=None):
         self.labels['map'].update_bm(self.offset_bm)
@@ -235,8 +235,8 @@ class OffsetPanel(ScreenPanel):
                 self._screen.show_popup_message(_("Nozzle 1 temperature below 200℃"))
                 return
         if self._printer.config_section_exists("heater_bed"):
-            if self._printer.get_dev_stat('heater_bed', "temperature") < 65:
-                self._screen.show_popup_message(_("Hot bed temperature below 70℃"))
+            if self._printer.get_dev_stat('heater_bed', "temperature") < 55:
+                self._screen.show_popup_message(_("Hot bed temperature below 60℃"))
                 return
         self._screen._ws.klippy.gcode_script("M83")
         self._screen._ws.klippy.gcode_script("T0")
