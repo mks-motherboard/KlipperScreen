@@ -200,15 +200,26 @@ class ExtrudePanel(ScreenPanel):
                 if 'enabled' in data[x]:
                     self._printer.set_dev_stat(x, "enabled", data[x]['enabled'])
                     self.labels[x]['switch'].set_active(data[x]['enabled'])
-                if 'filament_detected' in data[x]:
-                    self._printer.set_dev_stat(x, "filament_detected", data[x]['filament_detected'])
-                    if self._printer.get_stat(x, "enabled"):
-                        if data[x]['filament_detected']:
-                            self.labels[x]['box'].get_style_context().remove_class("filament_sensor_empty")
-                            self.labels[x]['box'].get_style_context().add_class("filament_sensor_detected")
-                        else:
-                            self.labels[x]['box'].get_style_context().remove_class("filament_sensor_detected")
-                            self.labels[x]['box'].get_style_context().add_class("filament_sensor_empty")
+
+                check_filament = True
+                filamentdata = self._screen.apiclient.send_request("printer/objects/query?" + x)
+                if x in filamentdata['result']['status'].keys() and 'filament_detected' in filamentdata['result']['status'][x]:
+                    check_filament = filamentdata['result']['status'][x]['filament_detected'] 
+                if check_filament == True:
+                    self.labels[x]['box'].get_style_context().remove_class("filament_sensor_empty")
+                    self.labels[x]['box'].get_style_context().add_class("filament_sensor_detected")
+                else:
+                    self.labels[x]['box'].get_style_context().remove_class("filament_sensor_detected")
+                    self.labels[x]['box'].get_style_context().add_class("filament_sensor_empty")
+                # if 'filament_detected' in data[x]:
+                #     self._printer.set_dev_stat(x, "filament_detected", data[x]['filament_detected'])
+                #     if self._printer.get_stat(x, "enabled"):
+                #         if data[x]['filament_detected']:
+                #             self.labels[x]['box'].get_style_context().remove_class("filament_sensor_empty")
+                #             self.labels[x]['box'].get_style_context().add_class("filament_sensor_detected")
+                #         else:
+                #             self.labels[x]['box'].get_style_context().remove_class("filament_sensor_detected")
+                #             self.labels[x]['box'].get_style_context().add_class("filament_sensor_empty")
                 logging.info(f"{x}: {self._printer.get_stat(x)}")
 
     def change_distance(self, widget, distance):
