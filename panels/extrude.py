@@ -65,8 +65,11 @@ class ExtrudePanel(ScreenPanel):
                 self.labels[extruder] = self._gtk.Button("extruder", "")
             if len(self._printer.get_tools()) > 1:
                 self.labels[extruder].connect("clicked", self.change_extruder, extruder)
-            if extruder == self.current_extruder:
+            if self._printer.config_section_exists("extruder1"):
                 self.labels[extruder].get_style_context().add_class("button_active")
+            else:
+                if extruder == self.current_extruder:
+                    self.labels[extruder].get_style_context().add_class("button_active")
             if i < limit:
                 extgrid.attach(self.labels[extruder], i, 0, 1, 1)
                 i += 1
@@ -188,8 +191,9 @@ class ExtrudePanel(ScreenPanel):
                 lines=2,
             )
 
-        if ("toolhead" in data and "extruder" in data["toolhead"] and
-                data["toolhead"]["extruder"] != self.current_extruder):
+        if (("toolhead" in data and "extruder" in data["toolhead"] and
+                data["toolhead"]["extruder"] != self.current_extruder) and
+                self._printer.config_section_exists("extruder1") == False):
             for extruder in self._printer.get_tools():
                 self.labels[extruder].get_style_context().remove_class("button_active")
             self.current_extruder = data["toolhead"]["extruder"]
@@ -229,12 +233,13 @@ class ExtrudePanel(ScreenPanel):
         self.distance = distance
 
     def change_extruder(self, widget, extruder):
-        logging.info(f"Changing extruder to {extruder}")
-        for tool in self._printer.get_tools():
-            self.labels[tool].get_style_context().remove_class("button_active")
-        self.labels[extruder].get_style_context().add_class("button_active")
+        if self._printer.config_section_exists("extruder1") == False:
+            logging.info(f"Changing extruder to {extruder}")
+            for tool in self._printer.get_tools():
+                self.labels[tool].get_style_context().remove_class("button_active")
+            self.labels[extruder].get_style_context().add_class("button_active")
 
-        self._screen._ws.klippy.gcode_script(f"T{self._printer.get_tool_number(extruder)}")
+            self._screen._ws.klippy.gcode_script(f"T{self._printer.get_tool_number(extruder)}")
 
     def change_speed(self, widget, speed):
         logging.info(f"### Speed {speed}")
