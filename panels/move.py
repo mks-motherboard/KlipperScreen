@@ -218,9 +218,13 @@ class MovePanel(ScreenPanel):
             self._screen._ws.klippy.gcode_script("G90")
 
     def choice_E1(self, widget):
+        if self._printer.get_stat("toolhead", "homed_axes") != "xyz":
+            self._screen._ws.klippy.gcode_script(KlippyGcodes.HOME)
         self._screen._ws.klippy.gcode_script(KlippyGcodes.CHOICE_T0)
 
     def choice_E2(self, widget):
+        if self._printer.get_stat("toolhead", "homed_axes") != "xyz":
+            self._screen._ws.klippy.gcode_script(KlippyGcodes.HOME)
         self._screen._ws.klippy.gcode_script(KlippyGcodes.CHOICE_T1)
 
 
