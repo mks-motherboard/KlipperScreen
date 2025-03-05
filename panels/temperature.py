@@ -298,7 +298,13 @@ class TemperaturePanel(ScreenPanel):
 
         if device.startswith("extruder"):
             if self._printer.extrudercount > 1:
-                image = f"extruder-{device[8:]}" if device[8:] else "extruder-0"
+                if device == "extruder":
+                    devicebuf = "extruder1"
+                    devname = "extruder1"
+                elif device == "extruder1":
+                    devicebuf = "extruder2"
+                    devname = "extruder2"
+                image = f"extruder-{devicebuf[8:]}" if device[8:] else "extruder-1"
             else:
                 image = "extruder"
             class_name = f"graph_label_{device}"

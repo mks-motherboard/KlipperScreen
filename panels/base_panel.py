@@ -191,7 +191,9 @@ class BasePanel(ScreenPanel):
         if device.startswith("extruder"):
             if self._printer.extrudercount > 1:
                 if device == "extruder":
-                    device = "extruder0"
+                    device = "extruder1"
+                elif device == "extruder1":
+                    device = "extruder2"
                 return self._gtk.Image(f"extruder-{device[8:]}", img_size, img_size)
             return self._gtk.Image("extruder", img_size, img_size)
         elif device.startswith("heater_bed"):

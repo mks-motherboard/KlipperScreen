@@ -60,7 +60,7 @@ class ExtrudePanel(ScreenPanel):
         i = 0
         for extruder in self._printer.get_tools():
             if self._printer.extrudercount > 1:
-                self.labels[extruder] = self._gtk.Button(f"extruder-{i}", f"T{self._printer.get_tool_number(extruder)}")
+                self.labels[extruder] = self._gtk.Button(f"extruder-{i + 1}", f"T{self._printer.get_tool_number(extruder)}")
             else:
                 self.labels[extruder] = self._gtk.Button("extruder", "")
             if len(self._printer.get_tools()) > 1:
