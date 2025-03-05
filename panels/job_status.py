@@ -445,7 +445,7 @@ class JobStatusPanel(ScreenPanel):
         elif device == "endstop":
             label.set_label(_("Apply %s%.3f offset to Endstop?") % (sign, abs(self.zoffset)))
         elif device == "offset":
-            label.set_label(_("Apply XYZ offset to Second nozzle?"))
+            label.set_label(_("Apply the XYZ offset to the corresponding nozzle?"))
         label.set_hexpand(True)
         label.set_halign(Gtk.Align.CENTER)
         label.set_vexpand(True)
@@ -816,13 +816,12 @@ class JobStatusPanel(ScreenPanel):
                            not self._printer.get_config_section("stepper_z")['endstop_pin'].startswith("probe"))
                 if endstop:
                     if self._printer.config_section_exists("extruder1"):
-                        self.buttons['button_grid'].attach(self.buttons["save_offset_endstop"], 0, 0, 1, 1)
+                        self.buttons['button_grid'].attach(Gtk.Label(""), 0, 0, 1, 1)
                     else:
                         self.buttons['button_grid'].attach(self.buttons["save_offset_endstop"], 1, 0, 1, 1)
                 else:
                     self.buttons['button_grid'].attach(Gtk.Label(""), 0, 0, 1, 1)
                 if self._printer.config_section_exists("extruder1"):
-                    if self.x_offset != self.x_offsetbak or self.y_offset != self.y_offsetbak or self.z_offset != self.z_offsetbak :
                         self.buttons['button_grid'].attach(self.buttons["save_offset_e2"], 1, 0, 1, 1)
                     # else:
                     #     self.buttons['button_grid'].attach(Gtk.Label(""), 1, 0, 1, 1)
@@ -833,27 +832,19 @@ class JobStatusPanel(ScreenPanel):
                         self.buttons['button_grid'].attach(Gtk.Label(""), 1, 0, 1, 1)
             else:
                 self.buttons['button_grid'].attach(Gtk.Label(""), 0, 0, 1, 1)
-                self.buttons['button_grid'].attach(Gtk.Label(""), 1, 0, 1, 1)
-
-            if self.filename is not None:
                 if self._printer.config_section_exists("extruder1"):
                     if self.x_offset != self.x_offsetbak or self.y_offset != self.y_offsetbak or self.z_offset != self.z_offsetbak :
-                        self.buttons['button_grid'].attach(self.buttons['restart'], 2, 0, 1, 1)
-                    else:
-                        self.buttons['button_grid'].attach(self.buttons['restart'], 2, 0, 1, 1)
+                        self.buttons['button_grid'].attach(self.buttons["save_offset_e2"], 1, 0, 1, 1)
                 else:
-                    self.buttons['button_grid'].attach(self.buttons['restart'], 2, 0, 1, 1)
+                    self.buttons['button_grid'].attach(Gtk.Label(""), 1, 0, 1, 1)
+
+            if self.filename is not None:
+                self.buttons['button_grid'].attach(self.buttons['restart'], 2, 0, 1, 1)
                 self.enable_button("restart")
             else:
                 self.disable_button("restart")
             if self.state != "cancelling":
-                if self._printer.config_section_exists("extruder1"):
-                    if self.x_offset != self.x_offsetbak or self.y_offset != self.y_offsetbak or self.z_offset != self.z_offsetbak :
-                        self.buttons['button_grid'].attach(self.buttons['menu'], 3, 0, 1, 1)
-                    else:
-                        self.buttons['button_grid'].attach(self.buttons['menu'], 3, 0, 1, 1)
-                else:
-                    self.buttons['button_grid'].attach(self.buttons['menu'], 3, 0, 1, 1)
+                self.buttons['button_grid'].attach(self.buttons['menu'], 3, 0, 1, 1)
                 self.can_close = True
             if self.state == "error":
                 self._screen._ws.klippy.gcode_script("ERROR_PRINT")
