@@ -151,7 +151,7 @@ class ZCalibratePanel(ScreenPanel):
             self._screen._ws.klippy.gcode_script(KlippyGcodes.PROBE_CALIBRATE)
             self._screen._ws.klippy.gcode_script(KlippyGcodes.ACCEPT)
         elif method == "probe_zmax":
-            self._screen._ws.klippy.gcode_script("ZMAX_PROBE_CALIBRATE SAVE=1")
+            self._screen._ws.klippy.gcode_script("ZMAX_PROBE_CALIBRATE PROBE_SPEED=10 SAVE=1")
             self._screen._ws.klippy.gcode_script(KlippyGcodes.ACCEPT)
         elif method == "mesh":
             self._screen._ws.klippy.gcode_script("BED_MESH_CALIBRATE")
