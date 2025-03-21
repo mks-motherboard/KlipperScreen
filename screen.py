@@ -860,7 +860,7 @@ class KlipperScreen(Gtk.Window):
                         self.check_filament_cnt += 1
             else:
                 self.check_filament_cnt += 1
-                if self.check_filament_cnt > 3:
+                if self.check_filament_cnt > 3 and (T0_Temp or T1_Temp):
                     self.check_filament_cnt = 0
                     self.filament_none = True
                     self._ws.klippy.print_pause()
