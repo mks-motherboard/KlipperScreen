@@ -503,7 +503,7 @@ class JobStatusPanel(ScreenPanel):
         if len(self._printer.get_stat("exclude_object", "objects")) > 1:
             buttons.insert(0, {"name": _("Exclude Object"), "response": Gtk.ResponseType.APPLY})
         label = Gtk.Label()
-        label.set_markup(_("Are you sure you wish to cancel this print?"))
+        label.set_markup(_("Are you sure you wish to stop this print?"))
         label.set_hexpand(True)
         label.set_halign(Gtk.Align.CENTER)
         label.set_vexpand(True)
