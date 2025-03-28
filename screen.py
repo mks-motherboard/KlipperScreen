@@ -801,80 +801,142 @@ class KlipperScreen(Gtk.Window):
         self._ws.klippy.gcode_script(f"SET_NOZZLE_SIZE S={args[0]}")
 
     def charge_filament(self):
-        self.check_filament_time = None
-        T0_Temp = self.printer.get_dev_stat("extruder", "target")
-        T1_Temp = self.printer.get_dev_stat("extruder1", "target")
-        T0_CUTemp = self.printer.get_dev_stat("extruder", "temperature")
-        T1_CUTemp = self.printer.get_dev_stat("extruder1", "temperature")
-        if self.check_filament_cnt == 5 and T1_CUTemp >= T1_Temp and T1_Temp > 100:
+        # 获取温度状态
+        T0_target = self.printer.get_dev_stat("extruder", "target")
+        T1_target = self.printer.get_dev_stat("extruder1", "target") if self.printer.config_section_exists("extruder1") else 0
+        T0_current = self.printer.get_dev_stat("extruder", "temperature")
+        T1_current = self.printer.get_dev_stat("extruder1", "temperature")
+        
+        # 处理恢复条件
+        if self.check_filament_cnt == 5 and T1_current >= T1_target and T1_target > 100:
             self.check_filament_cnt = 0
             self._ws.klippy.gcode_script("M104 T0 S0")
             self._ws.klippy.gcode_script("RESUME")
-        if self.check_filament_cnt == 6 and T0_CUTemp >= T0_Temp and T0_Temp > 100:
+        if self.check_filament_cnt == 6 and T0_current >= T0_target and T0_target > 100:
             self.check_filament_cnt = 0
             self._ws.klippy.gcode_script("M104 T1 S0")
             self._ws.klippy.gcode_script("RESUME")
+        
+        # 检查打印状态
         ps = self.printer.get_stat("print_stats")
-        if 'print_duration' in ps:
-            use_print_duration = ps['print_duration']
-        if use_print_duration <= 0 or ps['state'] != "printing":
-            return
+        if 'print_duration' not in ps or ps['print_duration'] <= 0 or ps['state'] != "printing":
+            return True
+        if self.filament_none or self.check_filament_cnt >= 5:
+            return True
+        # 获取当前挤出头
+        if self.printer.get_tools():
+            self.current_extruder = self.printer.get_stat("toolhead", "extruder")
+        
+        # 检查耗材传感器
         num = 0
-        for x in self.printer.get_filament_sensors():
-            filamentdata = self.apiclient.send_request("printer/objects/query?" + x)
-            if x in filamentdata['result']['status'].keys() and 'filament_detected' in filamentdata['result']['status'][x]:
-                self.check_filament[num] = filamentdata['result']['status'][x]['filament_detected']
-                num += 1
-        if self.check_filament[0] == False or self.check_filament[1] == False:
-            if self.printer.get_tools():
-                self.current_extruder = self.printer.get_stat("toolhead", "extruder")
-            if self.printer.config_section_exists("extruder1") and ((T0_Temp and T1_Temp == 0) or (T1_Temp and T0_Temp == 0)):
-                if self.check_filament[0] == False and self.check_filament[1] == False:
-                    self.check_filament_cnt += 1
-                    if self.check_filament_cnt > 3:
-                        self.check_filament_cnt = 0
-                        self.check_filament = [True, True]
-                        self.filament_none = True
-                        self._ws.klippy.print_pause()
-                elif self.check_filament[0] == False and self.check_filament[1] and self.current_extruder == 'extruder':
-                    if self.check_filament_cnt > 3 and self.check_filament_cnt < 5:
-                        self.check_filament_cnt = 5
-                        self._ws.klippy.print_pause()
-                        self._ws.klippy.gcode_script("T0")
-                        self._ws.klippy.gcode_script("T1")
-                        self._ws.klippy.gcode_script(f"M109 T1 S{T0_Temp}")
-                        self.show_popup_message(_("E1 filament is empty, switch to E2"), level=1)
-                    elif self.check_filament_cnt <= 3:
-                        self.check_filament_cnt += 1
-                elif self.check_filament[0] and self.check_filament[1] == False and self.current_extruder == 'extruder1':
+        sensors = self.printer.get_filament_sensors()
+        for x in sensors:
+            filamentdata = self.apiclient.send_request(f"printer/objects/query?{x}")
+            # 安全访问嵌套字典
+            status = filamentdata.get('result', {}).get('status', {})
+            if not isinstance(status, dict):
+                continue
 
-                    if self.check_filament_cnt > 3 and self.check_filament_cnt < 6:
-                        self.check_filament_cnt = 6
-                        self._ws.klippy.print_pause()
-                        T1_Temp = self.printer.get_dev_stat("extruder1", "target")
-                        self._ws.klippy.gcode_script("T1")
-                        self._ws.klippy.gcode_script("T0")
-                        self._ws.klippy.gcode_script(f"M109 T0 S{T1_Temp}")
-                        self.show_popup_message(_("E2 filament is empty, switch to E1"), level=1)
-                    elif self.check_filament_cnt <= 3:
-                        self.check_filament_cnt += 1
-            else:
+            sensor_status = status.get(x)
+            if isinstance(sensor_status, dict) and 'filament_detected' in sensor_status:
+                self.check_filament[num] = sensor_status['filament_detected']
+                num += 1
+        
+        # 确定有温度的挤出头
+        has_temp_T0 = T0_target > 0
+        has_temp_T1 = T1_target > 0 and self.printer.config_section_exists("extruder1")
+        
+        # 检测逻辑
+        if has_temp_T0 and has_temp_T1:
+            # 双挤出头都有温度：任一挤出头持续无料就计数
+            if not self.check_filament[0] or not self.check_filament[1]:
                 self.check_filament_cnt += 1
-                if self.check_filament_cnt > 3 and (T0_Temp or T1_Temp):
-                    self.check_filament_cnt = 0
-                    self.filament_none = True
-                    self._ws.klippy.print_pause()
+            else:
+                self.check_filament_cnt = 0
+        elif has_temp_T0:
+            # 只有T0有温度
+            if not self.check_filament[0]:
+                self.check_filament_cnt += 1
+            else:
+                self.check_filament_cnt = 0
+        elif has_temp_T1:
+            # 只有T1有温度
+            if not self.check_filament[1]:
+                self.check_filament_cnt += 1
+            else:
+                self.check_filament_cnt = 0
+        
+        # 处理无料情况
+        if self.check_filament_cnt > 3 and self.check_filament_cnt < 5:
+            self._handle_empty_filament(has_temp_T0, has_temp_T1, T0_target, T1_target)
+
+        return True
+
+    def _handle_empty_filament(self, has_temp_T0, has_temp_T1, T0_target, T1_target):
+        #处理无料情况
+        if has_temp_T0 and has_temp_T1:
+            # 双挤出头都有温度 - 直接暂停
+            self.check_filament_cnt = 7
+            self.filament_none = True
+            self._ws.klippy.print_pause()
+        elif has_temp_T0 and not has_temp_T1:
+            # 只有T0有温度 - 检查是否可以切换到T1
+            if (self.printer.config_section_exists("extruder1") and 
+                not self.check_filament[0] and 
+                self.check_filament[1] and 
+                self.current_extruder == 'extruder'):
+                self._switch_to_backup(5, "T0", "T1", T0_target, "E1", "E2")
+            else:
+                self.check_filament_cnt = 7
+                self.filament_none = True
+                self._ws.klippy.print_pause()
+        elif has_temp_T1 and not has_temp_T0:
+            # 只有T1有温度 - 检查是否可以切换到T0
+            if (self.printer.config_section_exists("extruder") and 
+                not self.check_filament[1] and 
+                self.check_filament[0] and 
+                self.current_extruder == 'extruder1'):
+                self._switch_to_backup(6, "T1", "T0", T1_target, "E2", "E1")
+            else:
+                self.check_filament_cnt = 7
+                self.filament_none = True
+                self._ws.klippy.print_pause()
+        else:
+            # 其他情况直接暂停
+            self.check_filament_cnt = 7
+            self.filament_none = True
+            self._ws.klippy.print_pause()
+
+    def _switch_to_backup(self, cnt, from_ext, to_ext, temp, from_msg, to_msg):
+        #切换到备用挤出头
+        self.check_filament_cnt = cnt
+        self._ws.klippy.print_pause()
+        self._ws.klippy.gcode_script(from_ext)
+        self._ws.klippy.gcode_script(to_ext)
+        self._ws.klippy.gcode_script(f"M109 {to_ext} S{temp}")
+        self.show_popup_message(_(f"{from_msg} filament is empty, switch to {to_msg}"), level=1)
+
+    def _cleanup_filament_timer(self):
+        #清理定时器
+        self.filament_none = False
+        self.check_filament_cnt = 0
+        if self.check_filament_time is not None:
+            GLib.source_remove(self.check_filament_time)
+            self.check_filament_time = None
 
     def _websocket_callback(self, action, data):
         if self.connecting:
             return
         if action == "notify_klippy_disconnected":
             self.printer.process_update({'webhooks': {'state': "disconnected"}})
+            self._cleanup_filament_timer()
             return
         elif action == "notify_klippy_shutdown":
             self.printer.process_update({'webhooks': {'state': "shutdown"}})
+            self._cleanup_filament_timer()
         elif action == "notify_klippy_ready":
             self.printer.process_update({'webhooks': {'state': "ready"}})
+            self._cleanup_filament_timer()
         elif action == "notify_status_update" and self.printer.state != "shutdown":
             self.printer.process_update(data)
             if self.check_filament_time is None:
@@ -958,8 +1020,10 @@ class KlipperScreen(Gtk.Window):
         elif response_id == Gtk.ResponseType.YES:
             self.gtk.remove_dialog(dialog)
             self._ws.klippy.gcode_script("RESUME")
+            self.check_filament_cnt = 0
         elif response_id == Gtk.ResponseType.CANCEL:
             self.gtk.remove_dialog(dialog)
+            self.check_filament_cnt = 0
 
     def _confirm_send_action(self, widget, text, method, params=None):
         buttons = [
