@@ -407,7 +407,7 @@ class JobStatusPanel(ScreenPanel):
     def create_buttons(self):
 
         self.buttons = {
-            'cancel': self._gtk.Button("stop", _("Cancel"), "color2"),
+            'cancel': self._gtk.Button("stop", _("Stop"), "color2"),
             'control': self._gtk.Button("settings", _("Settings"), "color3"),
             'fine_tune': self._gtk.Button("fine-tune", _("Fine Tuning"), "color4"),
             'menu': self._gtk.Button("complete", _("Main Menu"), "color4"),
@@ -497,7 +497,7 @@ class JobStatusPanel(ScreenPanel):
 
     def cancel(self, widget):
         buttons = [
-            {"name": _("Cancel Print"), "response": Gtk.ResponseType.OK},
+            {"name": _("Stop Print"), "response": Gtk.ResponseType.OK},
             {"name": _("Go Back"), "response": Gtk.ResponseType.CANCEL}
         ]
         if len(self._printer.get_stat("exclude_object", "objects")) > 1:
@@ -512,7 +512,7 @@ class JobStatusPanel(ScreenPanel):
         label.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
 
         dialog = self._gtk.Dialog(self._screen, buttons, label, self.cancel_confirm)
-        dialog.set_title(_("Cancel"))
+        dialog.set_title(_("Stop"))
 
     def cancel_confirm(self, dialog, response_id):
         self._gtk.remove_dialog(dialog)
