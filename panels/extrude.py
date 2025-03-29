@@ -67,6 +67,8 @@ class ExtrudePanel(ScreenPanel):
                 self.labels[extruder].connect("clicked", self.change_extruder, extruder)
             if self._printer.config_section_exists("extruder1"):
                 self.labels[extruder].get_style_context().add_class("button_active")
+                self._screen._ws.klippy.gcode_script(
+                    "SAVE_VARIABLE VARIABLE=select_extruder VALUE=3")
             else:
                 if extruder == self.current_extruder:
                     self.labels[extruder].get_style_context().add_class("button_active")
@@ -233,13 +235,15 @@ class ExtrudePanel(ScreenPanel):
         self.distance = distance
 
     def change_extruder(self, widget, extruder):
-        if self._printer.config_section_exists("extruder1") == False:
-            logging.info(f"Changing extruder to {extruder}")
-            for tool in self._printer.get_tools():
-                self.labels[tool].get_style_context().remove_class("button_active")
-            self.labels[extruder].get_style_context().add_class("button_active")
+        logging.info(f"Changing extruder to {extruder}")
+        for tool in self._printer.get_tools():
+            self.labels[tool].get_style_context().remove_class("button_active")
+        self.labels[extruder].get_style_context().add_class("button_active")
 
-            self._screen._ws.klippy.gcode_script(f"T{self._printer.get_tool_number(extruder)}")
+        self._screen._ws.klippy.gcode_script(f"T{self._printer.get_tool_number(extruder)}")
+        if self._printer.config_section_exists("extruder1"):
+            self._screen._ws.klippy.gcode_script(
+                f"SAVE_VARIABLE VARIABLE=select_extruder VALUE={self._printer.get_tool_number(extruder) + 1}")
 
     def change_speed(self, widget, speed):
         logging.info(f"### Speed {speed}")
