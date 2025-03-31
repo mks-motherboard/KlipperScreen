@@ -239,7 +239,8 @@ class ExtrudePanel(ScreenPanel):
         for tool in self._printer.get_tools():
             self.labels[tool].get_style_context().remove_class("button_active")
         self.labels[extruder].get_style_context().add_class("button_active")
-
+        if self._printer.get_stat("toolhead", "homed_axes") != "xyz":
+            self._screen._ws.klippy.gcode_script(KlippyGcodes.HOME)
         self._screen._ws.klippy.gcode_script(f"T{self._printer.get_tool_number(extruder)}")
         if self._printer.config_section_exists("extruder1"):
             self._screen._ws.klippy.gcode_script(
