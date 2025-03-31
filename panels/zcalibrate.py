@@ -167,7 +167,10 @@ class ZCalibratePanel(ScreenPanel):
                 if "y_offset" in self.probe:
                     y_offset = float(self.probe['y_offset'])
             if self.bmc_points[0][0] is not None and self.bmc_points[0][1] is not None:
-                self._screen._ws.klippy.gcode_script(f'G0 X{self.bmc_points[0][0] - x_offset} Y{self.bmc_points[0][1] - y_offset} F1000')
+                if self._printer.config_section_exists("extruder1"):
+                    self._screen._ws.klippy.gcode_script(f'G0 X{self.bmc_points[0][0]} Y{self.bmc_points[0][1]} F1000')
+                else:
+                    self._screen._ws.klippy.gcode_script(f'G0 X{self.bmc_points[0][0] - x_offset} Y{self.bmc_points[0][1] - y_offset} F1000')
             self._screen._ws.klippy.gcode_script(KlippyGcodes.Z_ENDSTOP_CALIBRATE)
 
     def _move_to_position(self):
