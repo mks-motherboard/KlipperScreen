@@ -839,8 +839,10 @@ class KlipperScreen(Gtk.Window):
                 continue
 
             sensor_status = status.get(x)
-            if isinstance(sensor_status, dict) and 'filament_detected' in sensor_status:
+            if isinstance(sensor_status, dict) and 'filament_detected' in sensor_status and 'enabled' in sensor_status:
                 self.check_filament[num] = sensor_status['filament_detected']
+                if sensor_status['enabled'] == False:
+                    self.check_filament[num] = True
                 num += 1
         
         # 确定有温度的挤出头
