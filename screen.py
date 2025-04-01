@@ -889,6 +889,12 @@ class KlipperScreen(Gtk.Window):
             # 双挤出头都有温度 - 直接暂停
             self.check_filament_cnt = 7
             self.filament_none = True
+            if not self.check_filament[0] and not self.check_filament[1]:
+                self._ws.klippy.gcode_script("SAVE_VARIABLE VARIABLE=select_extruder VALUE=3")
+            elif not self.check_filament[0]:
+                self._ws.klippy.gcode_script("SAVE_VARIABLE VARIABLE=select_extruder VALUE=1")
+            elif not self.check_filament[1]:
+                self._ws.klippy.gcode_script("SAVE_VARIABLE VARIABLE=select_extruder VALUE=2")
             self._ws.klippy.print_pause()
         elif has_temp_T0 and not has_temp_T1:
             # 只有T0有温度 - 检查是否可以切换到T1
