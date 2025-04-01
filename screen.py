@@ -120,6 +120,7 @@ class KlipperScreen(Gtk.Window):
         self.check_filament_time = None
         self.check_filament = [True,True]
         self.check_filament_cnt = 0
+        self.current_sensor_index = 0
 
         configfile = os.path.normpath(os.path.expanduser(args.configfile))
 
@@ -828,22 +829,29 @@ class KlipperScreen(Gtk.Window):
         if self.printer.get_tools():
             self.current_extruder = self.printer.get_stat("toolhead", "extruder")
         
-        # 检查耗材传感器
-        num = 0
         sensors = self.printer.get_filament_sensors()
-        for x in sensors:
+        if not sensors:  # 如果没有传感器
+            return False
+        
+        # 获取当前要检测的传感器
+        x = sensors[self.current_sensor_index]
+        
+        try:
             filamentdata = self.apiclient.send_request(f"printer/objects/query?{x}")
             # 安全访问嵌套字典
             status = filamentdata.get('result', {}).get('status', {})
-            if not isinstance(status, dict):
-                continue
-
-            sensor_status = status.get(x)
-            if isinstance(sensor_status, dict) and 'filament_detected' in sensor_status and 'enabled' in sensor_status:
-                self.check_filament[num] = sensor_status['filament_detected']
-                if sensor_status['enabled'] == False:
-                    self.check_filament[num] = True
-                num += 1
+            if isinstance(status, dict):
+                sensor_status = status.get(x)
+                if isinstance(sensor_status, dict) and 'filament_detected' in sensor_status and 'enabled' in sensor_status:
+                    self.check_filament[self.current_sensor_index] = sensor_status['filament_detected']
+                    if sensor_status['enabled'] == False:
+                        self.check_filament[self.current_sensor_index] = True
+            
+            # 更新索引以便下次检测下一个传感器
+            self.current_sensor_index = (self.current_sensor_index + 1) % len(sensors)
+            
+        except Exception as e:
+            print(f"Error checking sensor {x}: {str(e)}")
         
         # 确定有温度的挤出头
         has_temp_T0 = T0_target > 0
