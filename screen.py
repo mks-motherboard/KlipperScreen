@@ -303,7 +303,7 @@ class KlipperScreen(Gtk.Window):
             elif remove == 1:
                 self._remove_current_panel(pop)
             extruder_mark = panel_name == 'extrude' if self.printer.config_section_exists("extruder1") else 0
-            if panel_name not in self.panels or panel_name == 'offset_control' or extruder_mark:
+            if panel_name not in self.panels or panel_name == 'offset_control' or panel_name == 'adjusting_offset' or extruder_mark:
                 try:
                     self.panels[panel_name] = self._load_panel(panel_type, self, title, **kwargs)
                 except Exception as e:

@@ -9,7 +9,8 @@ from gi.repository import Gtk
 
 from ks_includes.KlippyGcodes import KlippyGcodes
 from ks_includes.screen_panel import ScreenPanel
-
+import os
+import ast, configparser
 
 def create_panel(*args):
     return AdjustingOffsetPanel(*args)
@@ -29,6 +30,7 @@ class AdjustingOffsetPanel(ScreenPanel):
                     self.bs_deltas = bs
                     self.bs_delta = self.bs_deltas[-1]
 
+        self.double_print_mark = self.check_copy_mode()
         # babystepping grid
         bsgrid = Gtk.Grid()
         for j, i in enumerate(self.bs_deltas):
@@ -98,6 +100,41 @@ class AdjustingOffsetPanel(ScreenPanel):
         self.labels['y-'].connect("clicked", self.change_babystepping_y, "-")
 
         self.content.add(grid)
+
+        if self.double_print_mark:
+            self.set_copy_mode(True)
+        else:
+            self.set_copy_mode(False)
+
+    def check_copy_mode(self):
+        allvars = {}
+        varfile = configparser.ConfigParser()
+        if os.path.exists("/home/mks/printer_data/config/PowerOffData.cfg"):
+            try:
+                varfile.read("/home/mks/printer_data/config/PowerOffData.cfg")
+                if varfile.has_section('Variables'):
+                    for name, val in varfile.items('Variables'):
+                        allvars[name] = ast.literal_eval(val)
+                if 'print_mode' in allvars:
+                    if 'PRIMARY_MODE' not in allvars['print_mode']:
+                        return True
+            except Exception as err:
+                pass
+
+        return False
+
+    def set_copy_mode(self, enabled):
+        buttons = ['x+', 'x-', 'xoffset', 'y+', 'y-', 'yoffset', 'z+', 'z-', 'zoffset']
+        buttons.extend([f"bdelta{i}" for i in self.bs_deltas])
+
+        for button in buttons:
+            self.labels[button].set_sensitive(not enabled)
+            if enabled:
+                self.labels[button].get_style_context().add_class("disabled")
+                self._screen.show_popup_message(_("Offset cannot be adjusted in copy mode or mirror mode"),level=1)
+            else:
+                self.labels[button].get_style_context().remove_class("disabled")
+
 
     def process_update(self, action, data):
 
