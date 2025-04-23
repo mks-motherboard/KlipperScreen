@@ -952,6 +952,9 @@ class KlipperScreen(Gtk.Window):
             self.printer.process_update({'webhooks': {'state': "shutdown"}})
             self._cleanup_filament_timer()
         elif action == "notify_klippy_ready":
+            if not self.initialized:
+                self.reinit_count = 0
+                return
             self.printer.process_update({'webhooks': {'state': "ready"}})
             self._cleanup_filament_timer()
         elif action == "notify_status_update" and self.printer.state != "shutdown":
@@ -1142,10 +1145,28 @@ class KlipperScreen(Gtk.Window):
         printer_info = self.apiclient.get_printer_info()
         if printer_info is False:
             return self._init_printer("Unable to get printer info from moonraker")
-        config = self.apiclient.send_request("printer/objects/query?configfile")
-        if config is False:
-            return self._init_printer("Error getting printer configuration")
-        # Reinitialize printer, in case the printer was shut down and anything has changed.
+
+        config = None
+        try:
+            config = self.apiclient.send_request("printer/objects/query?configfile")
+            config_data = config.get('result', {}).get('status', {}).get('configfile', {}).get('config', {})
+            if not any(k.startswith('heater_bed') for k in config_data.keys()):
+                if self.reinit_count <= self.max_retries:
+                    logging.info(f"The configfile cannot obtain the heater_bed, retrying... ({self.reinit_count + 1}/{self.max_retries})")
+                    msg = _("Retrying") + f' #{self.reinit_count}'
+                    return self._init_printer(msg, True)
+                else:
+                    logging.error("Max retries reached, still cannot get heater_bed from configfile")
+
+        except Exception as e:
+            logging.error(f"Error getting configfile: {str(e)}")
+            if self.reinit_count <= self.max_retries:
+                msg = _("Retrying") + f' #{self.reinit_count}'
+                return self._init_printer(msg, True)
+            else:
+                logging.error("Max retries reached with errors")
+
+        # Reinitialize printer if config is valid
         self.printer.reinit(printer_info['result'], config['result']['status'])
 
         self.ws_subscribe()
