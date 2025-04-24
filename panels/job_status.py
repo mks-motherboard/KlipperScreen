@@ -646,7 +646,7 @@ class JobStatusPanel(ScreenPanel):
             if self._printer.config_section_exists("extruder1"):
                 self.buttons['fan'].set_label(fan_label[:15])
             else:
-                self.buttons['fan'].set_label(fan_label[:12])
+                self.buttons['fan'].set_label(fan_label[:8])
         self.state_check()
         if self.state not in ["printing", "paused"]:
             return
