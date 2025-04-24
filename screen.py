@@ -95,6 +95,7 @@ class KlipperScreen(Gtk.Window):
     max_retries = 4
     initialized = initializing = False
     popup_timeout = None
+    tempstore_timeout = None
 
     def __init__(self, args, version):
         try:
@@ -1184,8 +1185,6 @@ class KlipperScreen(Gtk.Window):
         if "result" in data and "status" in data['result'] and "idle_timeout" in data['result']['status'] and "state" in data['result']['status']['idle_timeout']:
             data['result']['status']['idle_timeout']['state'] = 'Ready'
         self.printer.process_update(data['result']['status'])
-        self.init_tempstore()
-        GLib.timeout_add_seconds(2, self.init_tempstore)  # If devices changed it takes a while to register
 
         self.files.initialize()
         self.files.refresh_files()
@@ -1197,7 +1196,25 @@ class KlipperScreen(Gtk.Window):
         return False
 
     def init_tempstore(self):
-        self.printer.init_temp_store(self.apiclient.send_request("server/temperature_store"))
+        tempstore = self.apiclient.send_request("server/temperature_store")
+        if tempstore:
+            self.printer.init_temp_store(tempstore)
+            if hasattr(self.panels[self._cur_panels[-1]], "update_graph_visibility"):
+                self.panels[self._cur_panels[-1]].update_graph_visibility()
+            if self.tempstore_timeout:
+                self.remove_tempstore_timeout()
+        else:
+            logging.error(f'Tempstore not ready: {tempstore} Retrying in 3 seconds')
+            if self.tempstore_timeout:
+                return False
+            if self.reinit_count < self.max_retries:
+                self.reinit_count += 1
+                self.tempstore_timeout = GLib.timeout_add_seconds(3, self.retry_init_tempstore)
+            else:
+                logging.error("Max retries reached. Stopping attempts to initialize tempstore.")
+                self.remove_tempstore_timeout()
+            return False
+
         server_config = self.apiclient.send_request("server/config")
         if server_config:
             try:
@@ -1206,6 +1223,15 @@ class KlipperScreen(Gtk.Window):
             except KeyError:
                 logging.error("Couldn't get the temperature store size")
         return False
+
+    def remove_tempstore_timeout(self):
+        GLib.source_remove(self.tempstore_timeout)
+        self.tempstore_timeout = None
+        self.reinit_count = 0
+
+    def retry_init_tempstore(self):
+        self.remove_tempstore_timeout()
+        return self.init_tempstore()
 
     def base_panel_show_all(self):
         self.base_panel.show_macro_shortcut(self._config.get_main_config().getboolean('side_macro_shortcut', True))

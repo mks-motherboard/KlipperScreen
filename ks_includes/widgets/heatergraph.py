@@ -9,11 +9,12 @@ from gi.repository import Gdk, Gtk
 
 
 class HeaterGraph(Gtk.DrawingArea):
-    def __init__(self, printer, font_size):
+    def __init__(self, screen, printer, font_size):
         super().__init__()
         self.set_hexpand(True)
         self.set_vexpand(True)
         self.get_style_context().add_class('heatergraph')
+        self._screen = screen
         self.printer = printer
         self.store = {}
         self.max_length = 0
@@ -60,6 +61,10 @@ class HeaterGraph(Gtk.DrawingArea):
         return max(mnum)
 
     def draw_graph(self, da, ctx):
+        if not self.printer.tempstore:
+            logging.info("Tempstore not initialized!")
+            self._screen.init_tempstore()
+            return
         width = da.get_allocated_width()
         height = da.get_allocated_height()
 
