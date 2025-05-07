@@ -1197,7 +1197,7 @@ class KlipperScreen(Gtk.Window):
 
     def init_tempstore(self):
         tempstore = self.apiclient.send_request("server/temperature_store")
-        if tempstore:
+        if tempstore and isinstance(tempstore.get("result"), dict) and tempstore["result"]:
             self.printer.init_temp_store(tempstore)
             if hasattr(self.panels[self._cur_panels[-1]], "update_graph_visibility"):
                 self.panels[self._cur_panels[-1]].update_graph_visibility()
