@@ -400,13 +400,17 @@ class PrintPanel(ScreenPanel):
         for file in flist:
             GLib.idle_add(self.add_file, file)
         for dir_path, dir_names, files in os.walk("/home/mks/printer_data/gcodes", followlinks=True):
-            ext = 'USB'
-            ext1 = 'usb'
-            for index, string in enumerate(dir_names):
-                if (ext in string or ext1 in string ) and (ext not in self.filelist['gcodes']['directories'] or ext1 not in self.filelist['gcodes']['directories']):
-                    self.add_directory('gcodes/' + dir_names[index])
-                    self.usb_dir = '/home/mks/printer_data/gcodes/' + dir_names[index]
-                    break
+            # 检查是否已经存在任何 USB 目录（不区分大小写）
+            has_usb = any('usb' in d.lower() for d in self.filelist['gcodes']['directories'])
+
+            # 如果没有 USB 目录，则尝试添加
+            if not has_usb:
+                for dir_name in dir_names:
+                    if 'usb' in dir_name.lower():  # 不区分大小写检查
+                        self.add_directory('gcodes/' + dir_name)
+                        self.usb_dir = '/home/mks/printer_data/gcodes/' + dir_name
+                        break  # 只添加第一个找到的 USB 目录
+            break  # 只需要检查顶层目录
         if len(self.usb_dir) > 0:
             if not os.path.exists(self.usb_dir):
                 cur_dir = self.usb_dir.replace("/home/mks/printer_data/", "")
@@ -447,13 +451,17 @@ class PrintPanel(ScreenPanel):
     def _refresh_files(self, widget=None):
         self._files.refresh_files()
         for dir_path, dir_names, files in os.walk("/home/mks/printer_data/gcodes", followlinks=True):
-            ext = 'USB'
-            ext1 = 'usb'
-            for index, string in enumerate(dir_names):
-                if (ext in string or ext1 in string ) and (ext not in self.filelist['gcodes']['directories'] or ext1 not in self.filelist['gcodes']['directories']):
-                    self.add_directory('gcodes/' + dir_names[index])
-                    self.usb_dir = '/home/mks/printer_data/gcodes/' + dir_names[index]
-                    break
+            # 检查是否已经存在任何 USB 目录（不区分大小写）
+            has_usb = any('usb' in d.lower() for d in self.filelist['gcodes']['directories'])
+
+            # 如果没有 USB 目录，则尝试添加
+            if not has_usb:
+                for dir_name in dir_names:
+                    if 'usb' in dir_name.lower():  # 不区分大小写检查
+                        self.add_directory('gcodes/' + dir_name)
+                        self.usb_dir = '/home/mks/printer_data/gcodes/' + dir_name
+                        break  # 只添加第一个找到的 USB 目录
+            break  # 只需要检查顶层目录
         if len(self.usb_dir) > 0:
             if not os.path.exists(self.usb_dir):
                 cur_dir = self.usb_dir.replace("/home/mks/printer_data/", "")
