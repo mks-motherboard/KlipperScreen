@@ -470,7 +470,12 @@ class JobStatusPanel(ScreenPanel):
             if device == "endstop":
                 self._screen._ws.klippy.gcode_script("Z_OFFSET_APPLY_ENDSTOP")
             if device == "offset":
-                self._screen._ws.klippy.gcode_script("E_OFFSET_APPLY_PROBE")
+                endstop = (self._printer.config_section_exists("stepper_z") and
+                           not self._printer.get_config_section("stepper_z")['endstop_pin'].startswith("probe"))
+                if endstop == 0:
+                    self._screen._ws.klippy.gcode_script("E_OFFSET_APPLY_PROBE")
+                else:
+                    self._screen._ws.klippy.gcode_script("E_OFFSET_APPLY_ENDSTOP")
             self._screen._ws.klippy.gcode_script("SAVE_CONFIG")
 
     def restart(self, widget):

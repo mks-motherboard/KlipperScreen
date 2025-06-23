@@ -287,7 +287,12 @@ class OffsetPanel(ScreenPanel):
         Current_point += 1
 
     def send_save_offset(self, widget):
-        self._screen._ws.klippy.gcode_script("E_OFFSET_APPLY_PROBE")
+        endstop = (self._printer.config_section_exists("stepper_z") and
+                    not self._printer.get_config_section("stepper_z")['endstop_pin'].startswith("probe"))
+        if endstop == 0:
+            self._screen._ws.klippy.gcode_script("E_OFFSET_APPLY_PROBE")
+        else:
+            self._screen._ws.klippy.gcode_script("E_OFFSET_APPLY_ENDSTOP")
 
     def send_remove_offset(self, widget):
         global Current_point
