@@ -112,7 +112,7 @@ class OffsetPanel(ScreenPanel):
 
         self.labels['map'] = OffsetMap(self._gtk.font_size, self.active_mesh)
         if self._screen.vertical_mode:
-            grid.attach(self.labels['map'], 0, 0, 2, 5)
+            grid.attach(self.labels['map'], 0, 0, 3, 1)
             #            grid.attach(scroll, 0, 1, 2, 1)
             self.labels['map'].set_size_request(self._gtk.content_width, self._gtk.content_height * .4)
         else:
@@ -122,23 +122,41 @@ class OffsetPanel(ScreenPanel):
         self.content.add(self.labels['main_grid'])
 
         #        grid.attach(topbar, 1, 0, 1, 1)
+        if self._screen.vertical_mode:
+            grid.attach(self.labels['next'], 0, 1, 1, 1)
+            grid.attach(self.labels['finish'], 1, 1, 1, 1)
+            grid.attach(self.labels['clear'], 2, 1, 1, 1)
 
-        grid.attach(self.labels['next'], 2, 0, 1, 1)
-        grid.attach(self.labels['finish'], 3, 0, 1, 1)
-        grid.attach(self.labels['clear'], 4, 0, 1, 1)
+            grid.attach(self.labels['x+'], 1, 2, 1, 1)
+            grid.attach(self.labels['x-'], 2, 2, 1, 1)
+            grid.attach(self.labels['xoffset'], 0, 2, 1, 1)
 
-        grid.attach(self.labels['x+'], 3, 1, 1, 1)
-        grid.attach(self.labels['x-'], 4, 1, 1, 1)
-        grid.attach(self.labels['xoffset'], 2, 1, 1, 1)
+            grid.attach(self.labels['y+'], 1, 3, 1, 1)
+            grid.attach(self.labels['y-'], 2, 3, 1, 1)
+            grid.attach(self.labels['yoffset'], 0, 3, 1, 1)
 
-        grid.attach(self.labels['y+'], 3, 2, 1, 1)
-        grid.attach(self.labels['y-'], 4, 2, 1, 1)
-        grid.attach(self.labels['yoffset'], 2, 2, 1, 1)
+            grid.attach(self.labels['z+'], 1, 4, 1, 1)
+            grid.attach(self.labels['z-'], 2, 4, 1, 1)
+            grid.attach(self.labels['zoffset'], 0, 4, 1, 1)
+            grid.attach(bsgrid, 0, 5, 3, 1)
 
-        grid.attach(self.labels['z+'], 3, 3, 1, 1)
-        grid.attach(self.labels['z-'], 4, 3, 1, 1)
-        grid.attach(self.labels['zoffset'], 2, 3, 1, 1)
-        grid.attach(bsgrid, 2, 4, 3, 1)
+        else:
+            grid.attach(self.labels['next'], 2, 0, 1, 1)
+            grid.attach(self.labels['finish'], 3, 0, 1, 1)
+            grid.attach(self.labels['clear'], 4, 0, 1, 1)
+
+            grid.attach(self.labels['x+'], 3, 1, 1, 1)
+            grid.attach(self.labels['x-'], 4, 1, 1, 1)
+            grid.attach(self.labels['xoffset'], 2, 1, 1, 1)
+
+            grid.attach(self.labels['y+'], 3, 2, 1, 1)
+            grid.attach(self.labels['y-'], 4, 2, 1, 1)
+            grid.attach(self.labels['yoffset'], 2, 2, 1, 1)
+
+            grid.attach(self.labels['z+'], 3, 3, 1, 1)
+            grid.attach(self.labels['z-'], 4, 3, 1, 1)
+            grid.attach(self.labels['zoffset'], 2, 3, 1, 1)
+            grid.attach(bsgrid, 2, 4, 3, 1)
 
         self._screen._ws.klippy.gcode_script("G28")
         self._screen._ws.klippy.gcode_script("M104 T0 S200")
