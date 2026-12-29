@@ -965,3 +965,63 @@ msgstr "mm³/s"
 
 #~ msgid "Screen Blanking Time"
 #~ msgstr "关闭屏幕时间"
+
+msgid "Cancel failed"
+msgstr "取消列印失敗"
+
+msgid "Printer busy"
+msgstr "印表機忙碌中，請稍後重試"
+
+msgid "Not connected"
+msgstr "未連線"
+
+msgid "Update Klipper before resuming this print."
+msgstr "目前的 Klipper 不支援此續印協定，請先更新 Klipper。"
+
+msgid "This checkpoint is incomplete. The print cannot be resumed safely."
+msgstr "中斷資料不完整，無法安全續印。"
+
+msgid "Later"
+msgstr "稍後"
+
+msgid "Discard"
+msgstr "捨棄"
+
+msgid "Recovery failed"
+msgstr "斷電續印失敗"
+
+msgid "Resume after power loss?"
+msgstr "是否恢復斷電前的列印工作？"
+
+msgid "Failed to discard the checkpoint."
+msgstr "中斷資料清除失敗，請重試。"
+
+msgid "File changed. Check the preview again."
+msgstr "檔案已變更，請重新確認預覽。"
+
+msgid "Recovery can discard local changes."
+msgstr "復原操作可能導致本機修改遺失。"
+
+msgid "Update request finished."
+msgstr "更新請求已結束。"
+
+msgid "Local ahead"
+msgstr "本機版本領先"
+
+msgid "Diverged"
+msgstr "分支已分岔"
+
+msgid "Local changes"
+msgstr "本機已修改"
+
+msgid "Detached HEAD"
+msgstr "分支已分離"
+
+msgid "Source offline"
+msgstr "更新來源無法使用"
+
+msgid "Corrupt repo"
+msgstr "儲存庫已損壞"
+
+msgid "No release tag"
+msgstr "無版本標籤"

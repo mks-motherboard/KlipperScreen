@@ -772,3 +772,63 @@ msgstr ""
 
 msgid "mm³/s"
 msgstr ""
+
+msgid "Cancel failed"
+msgstr ""
+
+msgid "Printer busy"
+msgstr ""
+
+msgid "Not connected"
+msgstr ""
+
+msgid "Update Klipper before resuming this print."
+msgstr ""
+
+msgid "This checkpoint is incomplete. The print cannot be resumed safely."
+msgstr ""
+
+msgid "Later"
+msgstr ""
+
+msgid "Discard"
+msgstr ""
+
+msgid "Recovery failed"
+msgstr ""
+
+msgid "Resume after power loss?"
+msgstr ""
+
+msgid "Failed to discard the checkpoint."
+msgstr ""
+
+msgid "File changed. Check the preview again."
+msgstr ""
+
+msgid "Recovery can discard local changes."
+msgstr ""
+
+msgid "Update request finished."
+msgstr ""
+
+msgid "Local ahead"
+msgstr ""
+
+msgid "Diverged"
+msgstr ""
+
+msgid "Local changes"
+msgstr ""
+
+msgid "Detached HEAD"
+msgstr ""
+
+msgid "Source offline"
+msgstr ""
+
+msgid "Corrupt repo"
+msgstr ""
+
+msgid "No release tag"
+msgstr ""
