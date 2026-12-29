@@ -1025,3 +1025,21 @@ msgstr "仓库损坏"
 
 msgid "No release tag"
 msgstr "无版本标签"
+
+msgid "Preheating"
+msgstr "正在预热"
+
+msgid "Homing axes"
+msgstr "正在归零"
+
+msgid "Returning to print position"
+msgstr "正在返回打印位置"
+
+msgid "Preparing"
+msgstr "准备中"
+
+msgid "Power loss recovery"
+msgstr "断电续打"
+
+msgid "Bed"
+msgstr "热床"
