@@ -1144,9 +1144,15 @@ class KlipperScreen(Gtk.Window):
         # Moonraker is ready, set a loop to init the printer
         self.reinit_count += 1
 
-        powerdevs = self.apiclient.send_request("machine/device_power/devices")
-        if powerdevs is not False:
-            self.printer.configure_power_devices(powerdevs['result'])
+        # Power control is an optional Moonraker component. Do not repeatedly
+        # request an endpoint that is absent on printers without [power].
+        components = state['result'].get('components')
+        if isinstance(components, list) and 'power' not in components:
+            self.printer.configure_power_devices({'devices': []})
+        else:
+            powerdevs = self.apiclient.send_request("machine/device_power/devices")
+            if powerdevs is not False:
+                self.printer.configure_power_devices(powerdevs['result'])
 
         if state['result']['klippy_connected'] is False:
             logging.info("Klipper not connected")
