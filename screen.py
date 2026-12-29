@@ -668,6 +668,7 @@ class KlipperScreen(Gtk.Window):
         return False
 
     def websocket_disconnected(self, msg):
+        self.recovery_pending = False
         self.base_panel.dismiss_update_dialog()
         self.printer_initializing(msg, remove=True)
         self.printer.state = "disconnected"
@@ -679,6 +680,7 @@ class KlipperScreen(Gtk.Window):
         self.connect_printer(self.connecting_to_printer)
 
     def state_disconnected(self):
+        self.recovery_pending = False
         logging.debug("### Going to disconnected")
         self.close_screensaver()
         self.initialized = False
@@ -686,6 +688,7 @@ class KlipperScreen(Gtk.Window):
         self._init_printer(_("Klipper has disconnected"), remove=True)
 
     def state_error(self):
+        self.recovery_pending = False
         self.close_screensaver()
         msg = _("Klipper has encountered an error.") + "\n"
         state = self.printer.get_stat("webhooks", "state_message")
@@ -696,6 +699,7 @@ class KlipperScreen(Gtk.Window):
         self.printer_initializing(msg + "\n" + state, remove=True)
 
     def state_printing(self):
+        self.recovery_pending = False
         if self.printer.config_section_exists("extruder1"):
             self.print_temp_mark = True
         if self.filament_none:
@@ -715,6 +719,35 @@ class KlipperScreen(Gtk.Window):
                 self.gtk.remove_dialog(dialog)
             self.show_panel('job_status', "job_status", _("Printing"), 2)
 
+    recovery_pending = False
+    recovery_detail = ""
+
+    def _checkpoint_detail(self, state):
+        try:
+            movement = state["movement"]
+            z = movement["last_position"][2] - movement["base_position"][2]
+            current = state.get("current_layer") or "?"
+            total = state.get("total_layer") or "?"
+            return f"Z {z:.3f} mm    {_('Layer:')} {current} / {total}"
+        except (KeyError, TypeError, IndexError, OverflowError):
+            return ""
+
+    def _show_recovery(self):
+        if not self.recovery_pending:
+            self.recovery_pending = True
+            if "splash_screen" not in self._cur_panels:
+                self.show_panel("splash_screen", "splash_screen", None, 2)
+        stage = self.printer.get_stat("virtual_sdcard").get("recovery_stage")
+        title = {"heat": _("Preheating"), "home": _("Homing axes"),
+                 "position": _("Returning to print position")}.get(stage, _("Preparing"))
+        lines = [_("Power loss recovery") + " · " + title, self.recovery_detail]
+        for name, label in (("extruder", "T0"), ("extruder1", "T1"), ("heater_bed", _("Bed"))):
+            heater = self.printer.get_stat(name)
+            temp, target = heater.get("temperature"), heater.get("target")
+            if isinstance(temp, (int, float)) and isinstance(target, (int, float)):
+                lines.append(f"{label}   {temp:.1f} / {target:.0f} °C")
+        self.panels["splash_screen"].labels["text"].set_text("\n".join(filter(None, lines)))
+
     def read_poweroff(self):
         allvars = {}
         varfile = configparser.ConfigParser(interpolation=None)
@@ -730,6 +763,7 @@ class KlipperScreen(Gtk.Window):
                             and type(allvars.get('byte')) is int and allvars['byte'] > 0):
                         state = allvars.get('resume_state')
                         self.poweroff_version = state.get('version') if isinstance(state, dict) else None
+                        self.recovery_detail = self._checkpoint_detail(state)
                         self.poweroff_filename = allvars['filename']
                         return True
             except Exception as err:
@@ -755,7 +789,7 @@ class KlipperScreen(Gtk.Window):
 
         label = Gtk.Label()
         prompt = error or warning or _("Resume after power loss?")
-        label.set_text(f"{prompt}\n\n{filename}")
+        label.set_text("\n".join(filter(None, (prompt, filename, self.recovery_detail))))
         label.set_hexpand(True)
         label.set_halign(Gtk.Align.CENTER)
         label.set_vexpand(True)
@@ -789,6 +823,8 @@ class KlipperScreen(Gtk.Window):
             callback = self._recovery_result
         if not self._ws.klippy.gcode_script(command, callback):
             self.poweroff_warning(filename, _("Not connected"))
+        elif response_id == Gtk.ResponseType.OK:
+            self._show_recovery()
 
     def _recovery_menu(self):
         self.show_panel('main_panel', "main_menu", None, 2, items=self._config.get_menu_items("__main"))
@@ -801,6 +837,7 @@ class KlipperScreen(Gtk.Window):
             self._recovery_menu()
 
     def _recovery_result(self, response, method, params):
+        self.recovery_pending = False
         if "error" in response:
             message = response["error"].get("message", _("Recovery failed"))
             logging.error("Power recovery failed: %s", message)
@@ -813,7 +850,10 @@ class KlipperScreen(Gtk.Window):
         # Do not return to main menu if completing a job, timeouts/user input will return
         if "job_status" in self._cur_panels and wait:
             return
-        if self.read_poweroff() and "job_status" not in self._cur_panels:
+        if self.printer.get_stat("virtual_sdcard", "recovering"):
+            self.read_poweroff()
+            self._show_recovery()
+        elif self.read_poweroff() and "job_status" not in self._cur_panels:
             self.poweroff_warning(self.poweroff_filename)
         else:
             self.show_panel('main_panel', "main_menu", None, 2, items=self._config.get_menu_items("__main"))
@@ -823,6 +863,7 @@ class KlipperScreen(Gtk.Window):
         self.printer_initializing(_("Klipper is attempting to start"))
 
     def state_shutdown(self):
+        self.recovery_pending = False
         self.close_screensaver()
         msg = self.printer.get_stat("webhooks", "state_message")
         msg = msg if "ready" not in msg else ""
@@ -1008,6 +1049,8 @@ class KlipperScreen(Gtk.Window):
             self._cleanup_filament_timer()
         elif action == "notify_status_update" and self.printer.state != "shutdown":
             self.printer.process_update(data)
+            if self.recovery_pending and "splash_screen" in self._cur_panels:
+                self._show_recovery()
             if self.check_filament_time is None:
                 self.check_filament_time = GLib.timeout_add_seconds(3, self.charge_filament)
             if ('manual_probe' in data and data['manual_probe']['is_active']

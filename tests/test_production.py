@@ -148,6 +148,8 @@ class TestProduction(unittest.TestCase):
             checkpoint = f"[Variables]\nwas_interrupted=True\nfilename={filename!r}\nbyte=80\n"
             self.screen.path.write_text(checkpoint)
             self.screen.poweroff_warning = Mock()
+            self.screen._cur_panels = ["splash_screen"]
+            self.screen.panels = {"splash_screen": Mock(labels={"text": Mock()})}
             recover = self.screen.power_ks
             recover(Mock(), Gtk.ResponseType.OK, filename)
             self.screen.path.write_text(checkpoint + "resume_state={'version':2}\n")
@@ -159,6 +161,19 @@ class TestProduction(unittest.TestCase):
             recover(Mock(), Gtk.ResponseType.OK, filename)
             send.assert_called_once_with("SDCARD_RECOVER_FILE FILEHEX=" + filename.encode().hex(),
                                          self.screen._recovery_result)
+            self.assertTrue(self.screen.recovery_pending)
+            self.printer.data["virtual_sdcard"]["recovery_stage"] = "heat"
+            self.printer.data["heater_bed"] = {"temperature": 42.3, "target": 60}
+            self.screen.recovery_detail = self.screen._checkpoint_detail({
+                "movement": {"last_position": [1, 2, 1.3], "base_position": [0, 0, .1]},
+                "current_layer": 6, "total_layer": 50})
+            self.screen._show_recovery()
+            label = self.screen.panels["splash_screen"].labels["text"]
+            text = label.set_text.call_args[0][0]
+            for value in ("Preheating", "42.3 / 60", "1.200 mm", "6 / 50"):
+                self.assertIn(value, text)
+            self.screen._recovery_result({}, None, None)
+            self.assertFalse(self.screen.recovery_pending)
 
     def test_directory_and_replaced_preview(self):
         ws = self.screen._ws = KlippyWebsocket(self.screen, {}, "localhost", 7125)
