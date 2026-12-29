@@ -26,6 +26,7 @@ from ks_includes.KlippyGtk import KlippyGtk
 from ks_includes.printer import Printer
 from ks_includes.widgets.keyboard import Keyboard
 from ks_includes.config import KlipperScreenConfig
+from ks_includes.screen_clock import ScreenClock
 from panels.base_panel import BasePanel
 from ks_includes.KlippyGcodes import KlippyGcodes
 
@@ -153,6 +154,7 @@ class KlipperScreen(Gtk.Window):
         self.init_style()
         self.set_icon_from_file(os.path.join(klipperscreendir, "styles", "icon.svg"))
 
+        self.clock = ScreenClock()
         self.base_panel = BasePanel(self, title="Base Panel")
         self.add(self.base_panel.main_grid)
         self.show_all()
