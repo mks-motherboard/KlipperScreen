@@ -35,9 +35,9 @@ class SystemPanel(ScreenPanel):
         grid = self._gtk.HomogeneousGrid()
         grid.set_row_homogeneous(False)
 
-        update_all = self._gtk.Button('arrow-up', _('Full Update'), 'color1')
-        update_all.connect("clicked", self.show_update_info, "full")
-        update_all.set_vexpand(False)
+        self.update_all = self._gtk.Button('arrow-up', _('Full Update'), 'color1')
+        self.update_all.connect("clicked", self.show_update_info, "full")
+        self.update_all.set_vexpand(False)
         self.refresh = self._gtk.Button('refresh', _('Refresh'), 'color2')
         self.refresh.connect("clicked", self.refresh_updates)
         self.refresh.set_vexpand(False)
@@ -52,47 +52,20 @@ class SystemPanel(ScreenPanel):
         scroll = self._gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
 
-        infogrid = Gtk.Grid()
-        infogrid.get_style_context().add_class("system-program-grid")
-        local_version = Gtk.Label(label=f"KlipperScreen {self._screen.version}")
-        local_version.set_halign(Gtk.Align.START)
-        local_version.get_style_context().add_class('updater-item')
-        infogrid.attach(local_version, 0, 0, 3, 1)
+        self.infogrid = Gtk.Grid()
+        self.infogrid.get_style_context().add_class("system-program-grid")
+        self.local_version = Gtk.Label(label=f"KlipperScreen {self._screen.version}")
+        self.local_version.set_halign(Gtk.Align.START)
+        self.local_version.get_style_context().add_class('updater-item')
+        self.infogrid.attach(self.local_version, 0, 0, 3, 1)
+        self.programs = []
+        self.update_status = {}
         update_resp = self._screen.apiclient.send_request("machine/update/status")
-
-        if not update_resp:
-            self.update_status = {}
-            logging.info("No update manager configured")
-        else:
-            self.update_status = update_resp['result']
-            vi = update_resp['result']['version_info']
-            items = sorted(list(vi))
-            i = 1
-            for prog in items:
-                self.labels[prog] = Gtk.Label("")
-                self.labels[prog].set_hexpand(True)
-                self.labels[prog].set_halign(Gtk.Align.START)
-
-                self.labels[f"{prog}_status"] = self._gtk.Button()
-                self.labels[f"{prog}_status"].set_hexpand(False)
-                self.labels[f"{prog}_status"].connect("clicked", self.show_update_info, prog)
-
-                if prog in ALLOWED_SERVICES:
-                    self.labels[f"{prog}_restart"] = self._gtk.Button("refresh", scale=.7)
-                    self.labels[f"{prog}_restart"].connect("clicked", self.restart, prog)
-                    infogrid.attach(self.labels[f"{prog}_restart"], 0, i, 1, 1)
-
-                infogrid.attach(self.labels[f"{prog}_status"], 2, i, 1, 1)
-                self.update_program_info(prog)
-
-                infogrid.attach(self.labels[prog], 1, i, 1, 1)
-                self.labels[prog].get_style_context().add_class('updater-item')
-                i = i + 1
-
-        scroll.add(infogrid)
+        self._apply_update_status(update_resp)
+        scroll.add(self.infogrid)
 
         grid.attach(scroll, 0, 0, 4, 2)
-        grid.attach(update_all, 0, 2, 1, 1)
+        grid.attach(self.update_all, 0, 2, 1, 1)
         grid.attach(self.refresh, 1, 2, 1, 1)
         grid.attach(reboot, 2, 2, 1, 1)
         grid.attach(shutdown, 3, 2, 1, 1)
@@ -108,17 +81,41 @@ class SystemPanel(ScreenPanel):
 
     def get_updates(self, refresh="false"):
         update_resp = self._screen.apiclient.send_request(f"machine/update/status?refresh={refresh}")
-        if not update_resp:
-            self.update_status = {}
-            logging.info("No update manager configured")
-        else:
-            self.update_status = update_resp['result']
-            vi = update_resp['result']['version_info']
-            items = sorted(list(vi))
-            for prog in items:
-                self.update_program_info(prog)
+        self._apply_update_status(update_resp)
         self.refresh.set_sensitive(True)
         self._screen.close_popup_message()
+
+    def _apply_update_status(self, response):
+        self.update_status = response.get('result', {}) if response else {}
+        items = sorted(self.update_status.get('version_info', {}))
+        self.update_all.set_sensitive(bool(items) and not self.update_status.get('busy', False))
+        if items != self.programs:
+            for child in self.infogrid.get_children():
+                if child != self.local_version:
+                    self.infogrid.remove(child)
+            for prog in self.programs:
+                for key in (prog, f"{prog}_status", f"{prog}_restart"):
+                    self.labels.pop(key, None)
+            self.programs = items
+            for i, prog in enumerate(items, start=1):
+                label = self.labels[prog] = Gtk.Label("")
+                label.set_hexpand(True)
+                label.set_halign(Gtk.Align.START)
+                label.get_style_context().add_class('updater-item')
+                self.infogrid.attach(label, 1, i, 1, 1)
+                status = self.labels[f"{prog}_status"] = self._gtk.Button()
+                status.set_hexpand(False)
+                status.connect("clicked", self.show_update_info, prog)
+                self.infogrid.attach(status, 2, i, 1, 1)
+                if prog in ALLOWED_SERVICES:
+                    restart = self.labels[f"{prog}_restart"] = self._gtk.Button("refresh", scale=.7)
+                    restart.connect("clicked", self.restart, prog)
+                    self.infogrid.attach(restart, 0, i, 1, 1)
+            self.infogrid.show_all()
+        for prog in items:
+            self.update_program_info(prog)
+        if not items:
+            logging.info("No update manager configured or update status unavailable")
 
     def restart(self, widget, program):
         if program not in ALLOWED_SERVICES:
@@ -128,7 +125,9 @@ class SystemPanel(ScreenPanel):
         self._screen._ws.send_method("machine.services.restart", {"service": program})
 
     def show_update_info(self, widget, program):
-        info = self.update_status['version_info'][program] if program in self.update_status['version_info'] else {}
+        info = self.update_status.get('version_info', {}).get(program, {})
+        if not self.update_status or (program != "full" and not info):
+            return
 
         scroll = self._gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
@@ -156,21 +155,23 @@ class SystemPanel(ScreenPanel):
                 dialog.set_title(_("Recover"))
                 return
             else:
-                if info['version'] == info['remote_version']:
+                if self._git_is_current(info):
                     return
-                ncommits = len(info['commits_behind'])
+                ncommits = len(info.get('commits_behind', []))
                 label.set_markup("<b>" +
                                  _("Outdated by %d") % ncommits +
                                  " " + ngettext("commit", "commits", ncommits) +
                                  ":</b>\n")
                 vbox.add(label)
 
-                for c in info['commits_behind']:
+                for c in info.get('commits_behind', []):
                     commit_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
                     title = Gtk.Label()
                     title.set_line_wrap(True)
                     title.set_line_wrap_mode(Pango.WrapMode.CHAR)
-                    title.set_markup(f"\n<b>{c['subject']}</b>\n<i>{c['author']}</i>\n")
+                    subject = GLib.markup_escape_text(c['subject'])
+                    author = GLib.markup_escape_text(c['author'])
+                    title.set_markup(f"\n<b>{subject}</b>\n<i>{author}</i>\n")
                     title.set_halign(Gtk.Align.START)
                     commit_box.add(title)
 
@@ -249,11 +250,14 @@ class SystemPanel(ScreenPanel):
         if self._screen.updating or not self.update_status:
             return
 
-        if program in self.update_status['version_info']:
+        if program in self.update_status.get('version_info', {}):
             info = self.update_status['version_info'][program]
             # logging.info(f"program: {info}")
-            if "package_count" in info and info['package_count'] == 0 \
-                    or "version" in info and info['version'] == info['remote_version']:
+            if info.get('configured_type') == 'git_repo':
+                if not info.get('is_valid') or info.get('is_dirty') or self._git_is_current(info):
+                    return
+            elif info.get('package_count') == 0 or (
+                    'version' in info and info['version'] == info.get('remote_version')):
                 return
         self._screen.base_panel.show_update_dialog()
         msg = _("Updating") if program == "full" else _("Starting update for") + f' {program}...'
@@ -274,6 +278,9 @@ class SystemPanel(ScreenPanel):
             return
 
         info = self.update_status['version_info'][p]
+        style = self.labels[f"{p}_status"].get_style_context()
+        style.remove_class('invalid')
+        style.remove_class('update')
 
         if p == "system":
             self.labels[p].set_markup("<b>System</b>")
@@ -286,9 +293,8 @@ class SystemPanel(ScreenPanel):
 
         elif 'configured_type' in info and info['configured_type'] == 'git_repo':
             if info['is_valid'] and not info['is_dirty']:
-                if info['version'] == info['remote_version']:
+                if self._git_is_current(info):
                     self._already_updated(p, info)
-                    self.labels[f"{p}_status"].get_style_context().remove_class('invalid')
                 else:
                     self.labels[p].set_markup(f"<b>{p}</b>\n{info['version']} -> {info['remote_version']}")
                     self._needs_update(p, info['version'], info['remote_version'])
@@ -298,11 +304,23 @@ class SystemPanel(ScreenPanel):
                 self.labels[f"{p}_status"].set_label(_("Invalid"))
                 self.labels[f"{p}_status"].get_style_context().add_class('invalid')
                 self.labels[f"{p}_status"].set_sensitive(True)
+            remote, branch = info.get('remote_alias'), info.get('branch')
+            if remote and branch and remote != '?' and branch != '?':
+                source = GLib.markup_escape_text(f"{remote}/{branch}")
+                name, _, version = self.labels[p].get_label().partition("\n")
+                self.labels[p].set_markup(f"{name}  <small>{source}</small>\n{version}")
         elif 'version' in info and info['version'] == info['remote_version']:
             self._already_updated(p, info)
         else:
             self.labels[p].set_markup(f"<b>{p}</b>\n{info['version']} -> {info['remote_version']}")
             self._needs_update(p, info['version'], info['remote_version'])
+
+    @staticmethod
+    def _git_is_current(info):
+        current, remote = info.get('current_hash'), info.get('remote_hash')
+        if current and remote and current != '?' and remote != '?':
+            return current == remote
+        return info.get('version') == info.get('remote_version')
 
     def _already_updated(self, p, info):
         logging.info(f"{p} {info['version']}")
