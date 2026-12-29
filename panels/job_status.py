@@ -481,9 +481,6 @@ class JobStatusPanel(ScreenPanel):
     def restart(self, widget):
         if self.filename != "none":
             self.disable_button("restart")
-            if self.state == "error":
-                script = {"script": "SDCARD_RESET_FILE"}
-                self._screen._send_action(None, "printer.gcode.script", script)
             self._screen._ws.klippy.print_start(self.filename)
             self.new_print()
             self._screen.filament_none = False
@@ -524,19 +521,26 @@ class JobStatusPanel(ScreenPanel):
         if response_id == Gtk.ResponseType.APPLY:
             self.menu_item_clicked(None, "exclude", {"panel": "exclude", "name": _("Exclude Object")})
             return
-        if response_id == Gtk.ResponseType.CANCEL:
-            self.enable_button("pause", "cancel")
+        if response_id != Gtk.ResponseType.OK:
             return
         logging.debug("Canceling print")
         self.set_state("cancelling")
         self.disable_button("pause", "resume", "cancel")
-        self._screen._ws.klippy.print_cancel()
-        self._screen._ws.klippy.gcode_script("PRINT_END")
+        if not self._screen._ws.klippy.print_cancel(self._cancel_result):
+            self._cancel_failed(_("Not connected"))
+
+    def _cancel_result(self, response, method, params):
+        if "error" in response:
+            self._cancel_failed(response["error"].get("message", _("Cancel failed")))
+
+    def _cancel_failed(self, message):
+        if self.state == "cancelling":
+            self.set_state(self._printer.get_stat("print_stats", "state"))
+        self._screen.show_popup_message(message)
 
     def close_panel(self, widget=None):
         if self.can_close:
             logging.debug("Closing job_status panel")
-            self._screen._ws.klippy.gcode_script("PRINT_END")
             self._screen.state_ready(wait=False)
 
     def enable_button(self, *args):
@@ -851,8 +855,6 @@ class JobStatusPanel(ScreenPanel):
             if self.state != "cancelling":
                 self.buttons['button_grid'].attach(self.buttons['menu'], 3, 0, 1, 1)
                 self.can_close = True
-            if self.state == "error":
-                self._screen._ws.klippy.gcode_script("ERROR_PRINT")
         self.content.show_all()
 
     def show_file_thumbnail(self):
