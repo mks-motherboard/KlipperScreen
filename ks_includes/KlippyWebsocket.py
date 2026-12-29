@@ -16,12 +16,13 @@ class KlippyWebsocket(threading.Thread):
     _req_id = 0
     connected = False
     connecting = True
-    callback_table = {}
     reconnect_count = 0
     max_retries = 4
 
     def __init__(self, screen, callback, host, port):
         threading.Thread.__init__(self)
+        self.callback_table = {}
+        self._callback_lock = threading.Lock()
         self._wst = None
         self.ws_url = None
         self._screen = screen
@@ -102,41 +103,50 @@ class KlippyWebsocket(threading.Thread):
         self.connecting = False
         if self.ws is not None:
             self.ws.close()
+        with self._callback_lock:
+            self.connected = False
+            self.callback_table.clear()
+
+    def _dispatch(self, callback, *args):
+        # A callback queued on GTK must never act on a replacement printer.
+        if self._screen._ws is self and not self.closing:
+            callback(*args)
+        return False
 
     def on_message(self, *args):
         message = args[1] if len(args) == 2 else args[0]
         response = json.loads(message)
-        if "id" in response and response['id'] in self.callback_table:
-            args = (response,
-                    self.callback_table[response['id']][1],
-                    self.callback_table[response['id']][2],
-                    *self.callback_table[response['id']][3])
-            GLib.idle_add(self.callback_table[response['id']][0], *args)
-            self.callback_table.pop(response['id'])
+        if "id" in response:
+            with self._callback_lock:
+                pending = self.callback_table.pop(response['id'], None)
+            if pending:
+                callback, method, params, extra = pending
+                GLib.idle_add(self._dispatch, callback, response, method, params, *extra)
             return
-
         if "method" in response and "on_message" in self._callback:
-            args = response['method'], response['params'][0] if "params" in response else {}
-            GLib.idle_add(self._callback['on_message'], *args)
-        return
+            data = response['params'][0] if response.get("params") else {}
+            GLib.idle_add(self._dispatch, self._callback['on_message'], response['method'], data)
 
     def send_method(self, method, params=None, callback=None, *args):
-        if not self.connected:
-            return False
         if params is None:
             params = {}
-
-        self._req_id += 1
-        if callback is not None:
-            self.callback_table[self._req_id] = [callback, method, params, [*args]]
-
-        data = {
-            "jsonrpc": "2.0",
-            "method": method,
-            "params": params,
-            "id": self._req_id
-        }
-        self.ws.send(json.dumps(data))
+        with self._callback_lock:
+            if not self.connected or self.closing:
+                return False
+            self._req_id += 1
+            request_id = self._req_id
+            if callback is not None:
+                self.callback_table[request_id] = (callback, method, params, args)
+        data = {"jsonrpc": "2.0", "method": method, "params": params, "id": request_id}
+        try:
+            self.ws.send(json.dumps(data))
+        except (OSError, websocket.WebSocketException):
+            logging.exception("Unable to send %s", method)
+            with self._callback_lock:
+                # A concurrent disconnect may already have queued the error callback.
+                if callback is not None and self.callback_table.pop(request_id, None) is None:
+                    return True
+            return False
         return True
 
     def on_open(self, *args):
@@ -146,27 +156,22 @@ class KlippyWebsocket(threading.Thread):
         self._screen.reinit_count = 0
         self.reconnect_count = 0
         if "on_connect" in self._callback:
-            GLib.idle_add(self._callback['on_connect'])
+            GLib.idle_add(self._dispatch, self._callback['on_connect'])
 
     def on_close(self, *args):
-        # args: ws, status, message
-        # sometimes ws is not passed due to bugs
-        message = args[2] if len(args) == 3 else args[1]
-        if message is not None:
-            logging.info(f"{message}")
-        if not self.connected:
-            logging.debug("Connection already closed")
-            return
-        if self.closing:
-            logging.debug("Closing websocket")
-            self.ws.keep_running = False
-            self.close()
-            self.closing = False
-            return
-        if "on_close" in self._callback:
-            GLib.idle_add(self._callback['on_close'], "Lost Connection to Moonraker")
+        with self._callback_lock:
+            if not self.connected:
+                return
+            self.connected = False
+            pending, self.callback_table = self.callback_table, {}
         logging.info("Moonraker Websocket Closed")
-        self.connected = False
+        if self.closing:
+            return
+        error = {"error": {"message": _("Not connected")}}
+        for callback, method, params, extra in pending.values():
+            GLib.idle_add(self._dispatch, callback, error, method, params, *extra)
+        if "on_close" in self._callback:
+            GLib.idle_add(self._dispatch, self._callback['on_close'], "Lost Connection to Moonraker")
 
     @staticmethod
     def on_error(*args):
@@ -194,9 +199,9 @@ class MoonrakerApi:
         )
 
     def get_file_dir(self, path='gcodes', callback=None, *args):
-        logging.debug("Sending server.files.directory")
+        logging.debug("Sending server.files.get_directory")
         return self._ws.send_method(
-            "server.files.directory",
+            "server.files.get_directory",
             {"path": path},
             callback,
             *args
