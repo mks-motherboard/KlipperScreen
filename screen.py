@@ -972,13 +972,15 @@ class KlipperScreen(Gtk.Window):
             self.printer.process_update(data)
             if self.check_filament_time is None:
                 self.check_filament_time = GLib.timeout_add_seconds(3, self.charge_filament)
-            if 'manual_probe' in data and data['manual_probe']['is_active'] and 'zoffset' not in self._cur_panels:
+            if ('manual_probe' in data and data['manual_probe']['is_active']
+                    and not any(panel in self._cur_panels for panel in ('zoffset', 'zcalibrate'))):
                 self.show_panel('zoffset', "zcalibrate", None, 1, False)
         elif action == "notify_filelist_changed":
             if self.files is not None:
                 self.files.process_update(data)
         elif action == "notify_metadata_update":
-            self.files.request_metadata(data['filename'])
+            if self.files is not None:
+                self.files.request_metadata(data['filename'])
         elif action == "notify_update_response":
             if 'message' in data and 'Error' in data['message']:
                 logging.error(f"{action}:{data['message']}")

@@ -22,6 +22,7 @@ class ZCalibratePanel(ScreenPanel):
         super().__init__(screen, title)
         self.z_offset = None
         self.bmc_points = None
+        self.calibration_pending = False
         self.probe = self._printer.get_probe()
         if self.probe:
             self.z_offset = float(self.probe['z_offset'])
@@ -73,7 +74,7 @@ class ZCalibratePanel(ScreenPanel):
             functions.append("delta_manual")
 
         probe_config = self._printer.get_config_section("probe")
-        if "zmax_pin" in probe_config.keys():
+        if probe_config and "zmax_pin" in probe_config:
             self._add_button("Probe_zmax", "probe_zmax", pobox)
             functions.append("probe_zmax")
 
@@ -85,8 +86,9 @@ class ZCalibratePanel(ScreenPanel):
 
         if len(functions) > 1:
             self.buttons['start'].connect("clicked", self.on_popover_clicked)
-        else:
+        elif functions:
             self.buttons['start'].connect("clicked", self.start_calibration, functions[0])
+        self.calibration_available = bool(functions)
 
         distgrid = Gtk.Grid()
         for j, i in enumerate(self.distances):
@@ -140,38 +142,61 @@ class ZCalibratePanel(ScreenPanel):
 
     def start_calibration(self, widget, method):
         self.labels['popover'].popdown()
-        # if self._printer.get_stat("toolhead", "homed_axes") != "xyz":
-        self._screen._ws.klippy.gcode_script(KlippyGcodes.HOME)
-
-        self._screen._ws.klippy.gcode_script("G0 Z10 F300")
-        self._screen._ws.klippy.gcode_script("G0 X0 Y0 F1000")
+        if self.calibration_pending or self._printer.busy or self._printer.get_stat("manual_probe", "is_active"):
+            return
+        # Submit one ordered script: Klipper stops executing it on the first
+        # failed home/move/probe, so ACCEPT cannot run after a failed probe.
+        commands = [KlippyGcodes.HOME, "G90", "G0 Z10 F300", "G0 X0 Y0 F1000"]
         self.bmc_points = self._printer.get_stat('bed_mesh', 'bmc_points')
         if method == "probe":
-            self._move_to_position()
-            self._screen._ws.klippy.gcode_script(KlippyGcodes.PROBE_CALIBRATE)
-            self._screen._ws.klippy.gcode_script(KlippyGcodes.ACCEPT)
+            moves = self._move_to_position()
+            if moves is None:
+                self._screen.show_popup_message(_("Failed, adjust position first"))
+                return
+            commands.extend(moves)
+            commands.extend([KlippyGcodes.PROBE_CALIBRATE, KlippyGcodes.ACCEPT])
         elif method == "probe_zmax":
-            self._screen._ws.klippy.gcode_script("ZMAX_PROBE_CALIBRATE PROBE_SPEED=10 SAVE=1")
-            self._screen._ws.klippy.gcode_script(KlippyGcodes.ACCEPT)
+            commands.extend(["ZMAX_PROBE_CALIBRATE PROBE_SPEED=10 SAVE=1", KlippyGcodes.ACCEPT])
         elif method == "mesh":
-            self._screen._ws.klippy.gcode_script("BED_MESH_CALIBRATE")
+            commands.append("BED_MESH_CALIBRATE")
         elif method == "delta":
-            self._screen._ws.klippy.gcode_script("DELTA_CALIBRATE")
+            commands.append("DELTA_CALIBRATE")
         elif method == "delta_manual":
-            self._screen._ws.klippy.gcode_script("DELTA_CALIBRATE METHOD=manual")
+            commands.append("DELTA_CALIBRATE METHOD=manual")
         elif method == "endstop":
-            x_offset = y_offset = None
-            if self.probe:
-                if "x_offset" in self.probe:
-                    x_offset = float(self.probe['x_offset'])
-                if "y_offset" in self.probe:
-                    y_offset = float(self.probe['y_offset'])
-            if self.bmc_points[0][0] is not None and self.bmc_points[0][1] is not None:
-                if self._printer.config_section_exists("extruder1"):
-                    self._screen._ws.klippy.gcode_script(f'G0 X{self.bmc_points[0][0]} Y{self.bmc_points[0][1]} F1000')
-                else:
-                    self._screen._ws.klippy.gcode_script(f'G0 X{self.bmc_points[0][0] - x_offset} Y{self.bmc_points[0][1] - y_offset} F1000')
-            self._screen._ws.klippy.gcode_script(KlippyGcodes.Z_ENDSTOP_CALIBRATE)
+            if self.bmc_points and self.bmc_points[0][0] is not None and self.bmc_points[0][1] is not None:
+                x, y = self.bmc_points[0][:2]
+                if self.probe and not self._printer.config_section_exists("extruder1"):
+                    x -= float(self.probe.get("x_offset", 0))
+                    y -= float(self.probe.get("y_offset", 0))
+                commands.append(f'G0 X{x} Y{y} F1000')
+            commands.append(KlippyGcodes.Z_ENDSTOP_CALIBRATE)
+        else:
+            return
+        self._send_calibration_script("\n".join(commands))
+
+    def _send_calibration_script(self, script, on_success=None):
+        self.calibration_pending = True
+        self.process_busy(True)
+        try:
+            sent = self._screen._ws.klippy.gcode_script(script, self._calibration_response, on_success)
+        except Exception:
+            logging.exception("Unable to send calibration script")
+            sent = False
+        if not sent:
+            self.calibration_pending = False
+            self.process_busy(self._printer.busy)
+
+    def _calibration_response(self, result, method, params, on_success=None):
+        self.calibration_pending = False
+        self.process_busy(self._printer.busy)
+        if "error" in result:
+            error = result['error']
+            message = error.get('message', _("Failed, adjust position first")) if isinstance(error, dict) else str(error)
+            self._screen.show_popup_message(message)
+        elif on_success is not None:
+            on_success()
+        return False
 
     def _move_to_position(self):
         x_position = y_position = None
@@ -209,25 +234,27 @@ class ZCalibratePanel(ScreenPanel):
 
         speed = 15 if speed is None else speed
         z_hop = 5 if z_hop is None else z_hop
-        self._screen._ws.klippy.gcode_script(f"G91\nG0 Z{z_hop} F{float(speed) * 60}")
-        if self._printer.get_stat("gcode_move", "absolute_coordinates"):
-            self._screen._ws.klippy.gcode_script("G90")
+        commands = ["G91", f"G0 Z{z_hop} F{float(speed) * 60}", "G90"]
 
         if x_position is not None and y_position is not None:
             logging.debug(f"Configured probing position X: {x_position} Y: {y_position}")
-            self._screen._ws.klippy.gcode_script(f'G0 X{x_position} Y{y_position} F3000')
+            commands.append(f'G0 X{x_position} Y{y_position} F3000')
         elif "delta" in self._printer.get_config_section("printer")['kinematics']:
             logging.info("Detected delta kinematics calibrating at 0,0")
-            self._screen._ws.klippy.gcode_script('G0 X0 Y0 F3000')
+            commands.append('G0 X0 Y0 F3000')
         else:
-            self._calculate_position()
+            position = self._calculate_position()
+            if position is None:
+                return None
+            commands.append(position)
+        return commands
 
     def _calculate_position(self):
         logging.debug("Position not configured, probing the middle of the bed")
         try:
             xmax = float(self._printer.get_config_section("stepper_x")['position_max'])
             ymax = float(self._printer.get_config_section("stepper_y")['position_max'])
-        except KeyError:
+        except (KeyError, TypeError, ValueError):
             logging.error("Couldn't get max position from stepper_x and stepper_y")
             return
         x_position = xmax / 2
@@ -247,15 +274,15 @@ class ZCalibratePanel(ScreenPanel):
         if y_offset is not None:
             y_position = y_position - y_offset
 
-        if self.bmc_points[0][0] is not None and self.bmc_points[0][1] is not None:
-            x_position = self.bmc_points[0][0] - x_offset
-            y_position = self.bmc_points[0][1] - y_offset
+        if self.bmc_points and self.bmc_points[0][0] is not None and self.bmc_points[0][1] is not None:
+            x_position = self.bmc_points[0][0] - (x_offset or 0)
+            y_position = self.bmc_points[0][1] - (y_offset or 0)
 
         logging.info(f"Moving to X:{x_position} Y:{y_position}")
-        self._screen._ws.klippy.gcode_script(f'G0 X{x_position} Y{y_position} F3000')
+        return f'G0 X{x_position} Y{y_position} F3000'
 
     def process_busy(self, busy):
-        if busy:
+        if busy or self.calibration_pending:
             for button in self.buttons:
                 self.buttons[button].set_sensitive(False)
         elif self._printer.get_stat("manual_probe", "is_active"):
@@ -273,10 +300,7 @@ class ZCalibratePanel(ScreenPanel):
             elif "gcode_move" in data and "gcode_position" in data['gcode_move']:
                 self.update_position(data['gcode_move']['gcode_position'])
             if "manual_probe" in data:
-                if data["manual_probe"]["is_active"]:
-                    self.buttons_calibrating()
-                else:
-                    self.buttons_not_calibrating()
+                self.process_busy(self._printer.busy)
         elif action == "notify_gcode_response":
             if "out of range" in data.lower():
                 self._screen.show_popup_message(data)
@@ -298,17 +322,21 @@ class ZCalibratePanel(ScreenPanel):
         self.distance = distance
 
     def move(self, widget, direction):
+        if self.calibration_pending or not self._printer.get_stat("manual_probe", "is_active"):
+            return
         self._screen._ws.klippy.gcode_script(KlippyGcodes.testz_move(f"{direction}{self.distance}"))
 
     def abort(self, widget):
+        if self.calibration_pending or not self._printer.get_stat("manual_probe", "is_active"):
+            return
         logging.info("Aborting calibration")
-        self._screen._ws.klippy.gcode_script(KlippyGcodes.ABORT)
-        self.buttons_not_calibrating()
-        self._screen._menu_go_back()
+        self._send_calibration_script(KlippyGcodes.ABORT, self._screen._menu_go_back)
 
     def accept(self, widget):
+        if self.calibration_pending or not self._printer.get_stat("manual_probe", "is_active"):
+            return
         logging.info("Accepting Z position")
-        self._screen._ws.klippy.gcode_script(KlippyGcodes.ACCEPT)
+        self._send_calibration_script(KlippyGcodes.ACCEPT)
 
     def buttons_calibrating(self):
         self.buttons['start'].get_style_context().remove_class('color3')
@@ -325,7 +353,7 @@ class ZCalibratePanel(ScreenPanel):
 
     def buttons_not_calibrating(self):
         self.buttons['start'].get_style_context().add_class('color3')
-        self.buttons['start'].set_sensitive(True)
+        self.buttons['start'].set_sensitive(self.calibration_available)
 
         self.buttons['zpos'].set_sensitive(False)
         self.buttons['zpos'].get_style_context().remove_class('color4')
