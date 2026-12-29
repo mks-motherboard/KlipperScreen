@@ -721,7 +721,8 @@ class KlipperScreen(Gtk.Window):
                     for name, val in varfile.items('Variables'):
                         allvars[name] = ast.literal_eval(val)
                 if 'was_interrupted' in allvars and 'filename' in allvars:
-                    if allvars['was_interrupted'] == True:
+                    if (allvars['was_interrupted'] is True and allvars.get('filename')
+                            and type(allvars.get('byte')) is int and allvars['byte'] > 0):
                         self.poweroff_filename = allvars['filename']
                         return True
             except Exception as err:
@@ -729,15 +730,16 @@ class KlipperScreen(Gtk.Window):
 
         return False
 
-    def poweroff_warning(self, filename):
+    def poweroff_warning(self, filename, error=None):
         warnings = "Restore power off files: "
         buttons = [
-            {"name": _("Print"), "response": Gtk.ResponseType.OK},
-            {"name": _("Cancel"), "response": Gtk.ResponseType.CANCEL}
+            {"name": _("Retry") if error else _("Print"), "response": Gtk.ResponseType.OK},
+            {"name": _("Later"), "response": Gtk.ResponseType.CLOSE},
+            {"name": _("Discard"), "response": Gtk.ResponseType.CANCEL}
         ]
 
         label = Gtk.Label()
-        label.set_markup(f"<b>{warnings}{filename}</b>\n")
+        label.set_text(f"{error}\n\n{filename}" if error else f"{warnings}{filename}")
         label.set_hexpand(True)
         label.set_halign(Gtk.Align.CENTER)
         label.set_vexpand(True)
@@ -748,18 +750,26 @@ class KlipperScreen(Gtk.Window):
         self.gtk.Dialog(self, buttons, label, self.power_ks, filename)
 
     def power_ks(self, widget, response_id, filename):
-        widget.destroy()
-        if response_id == Gtk.ResponseType.CANCEL:
+        self.gtk.remove_dialog(widget)
+        if response_id != Gtk.ResponseType.OK:
             self.show_panel('main_panel', "main_menu", None, 2, items=self._config.get_menu_items("__main"))
             self.base_panel_show_all()
-            self._ws.klippy.gcode_script("PRINT_END")
-            # if os.path.exists(self.path):
-            #     os.remove(self.path)
+            if response_id == Gtk.ResponseType.CANCEL:
+                self._ws.klippy.gcode_script("SAVE_VARIABLE VARIABLE=was_interrupted VALUE=False")
             return
-        logging.info(f"Starting print: {filename}")
-        self._ws.klippy.gcode_script("ALLOW_INTERRUPT")
-        self._ws.klippy.print_start(filename)
-        self._ws.klippy.gcode_script("RESUME_INTERRUPTED")
+        logging.info("Recovering print: %s", filename)
+        command = "SDCARD_RECOVER_FILE FILEHEX=" + filename.encode("utf8").hex()
+        if not self._ws.klippy.gcode_script(command, self._recovery_result):
+            self.show_popup_message(_("Not connected"))
+
+    def _recovery_result(self, response, method, params):
+        if "error" in response:
+            message = response["error"].get("message", _("Recovery failed"))
+            logging.error("Power recovery failed: %s", message)
+            if self.read_poweroff():
+                self.poweroff_warning(self.poweroff_filename, message)
+            else:
+                self.show_popup_message(message)
 
     def state_ready(self, wait=True):
         # Do not return to main menu if completing a job, timeouts/user input will return
