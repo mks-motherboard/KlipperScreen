@@ -1,6 +1,6 @@
-import datetime
 import logging
 import math
+import time
 
 import gi
 
@@ -168,8 +168,10 @@ class HeaterGraph(Gtk.DrawingArea):
 
     def graph_time(self, ctx, gsize, points_per_pixel):
 
-        now = datetime.datetime.now()
-        first = gsize[1][0] - (now.second + ((now.minute % 2) * 60)) / points_per_pixel
+        now = time.time()
+        local = self._screen.clock.local_time(now)
+        elapsed = local.second + ((local.minute % 2) * 60)
+        first = gsize[1][0] - elapsed / points_per_pixel
         steplen = 120 / points_per_pixel  # For 120s
 
         i = 0
@@ -185,15 +187,9 @@ class HeaterGraph(Gtk.DrawingArea):
             ctx.set_source_rgb(.5, .5, .5)
             ctx.move_to(x - round(self.font_size * 1.5), gsize[1][1] + round(self.font_size * 1.5))
 
-            h = now.hour
-            m = now.minute - (now.minute % 2) - i * 2
-            if m < 0:
-                h -= 1
-                m += 60
-                if h < 0:
-                    h += 24
+            tick = self._screen.clock.local_time(now - elapsed - i * 120)
             ctx.set_font_size(self.font_size)
-            ctx.show_text(f"{h:2}:{m:02}")
+            ctx.show_text(f"{tick.hour:2}:{tick.minute:02}")
             ctx.stroke()
             i += 1 + self.max_length // 601
 

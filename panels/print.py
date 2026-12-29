@@ -6,7 +6,6 @@ import gi
 
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, GLib, Pango
-from datetime import datetime
 
 from ks_includes.screen_panel import ScreenPanel
 
@@ -129,11 +128,7 @@ class PrintPanel(ScreenPanel):
                 curdir = os.path.join(*d[:i + 1])
                 if curdir != "gcodes" and fileinfo['modified'] > self.filelist[curdir]['modified']:
                     self.filelist[curdir]['modified'] = fileinfo['modified']
-                    if self.time_24:
-                        time = f':<b>  {datetime.fromtimestamp(fileinfo["modified"]):%Y-%m-%d %H:%M}</b>'
-                    else:
-                        time = f':<b>  {datetime.fromtimestamp(fileinfo["modified"]):%Y-%m-%d %I:%M %p}</b>'
-                    info = _("Modified") + time
+                    info = _("Modified") + self._format_modified(fileinfo["modified"])
                     info += "\n" + _("Size") + f':<b>  {self.format_size(fileinfo["size"])}</b>'
                     self.labels['directories'][curdir]['info'].set_markup(info)
             self.filelist[directory]['files'].append(filename)
@@ -389,16 +384,17 @@ class PrintPanel(ScreenPanel):
         self.dir_panels[directory].show_all()
         self.files.pop(filename)
 
+    def _format_modified(self, timestamp):
+        modified = self._screen.clock.local_time(timestamp)
+        fmt = "%Y-%m-%d %H:%M" if self.time_24 else "%Y-%m-%d %I:%M %p"
+        return f':<b>  {modified:{fmt}}</b>'
+
     def get_file_info_str(self, filename):
 
         fileinfo = self._screen.files.get_file_info(filename)
         if fileinfo is None:
             return
-        info = _("Uploaded")
-        if self.time_24:
-            info += f':<b>  {datetime.fromtimestamp(fileinfo["modified"]):%Y-%m-%d %H:%M}</b>\n'
-        else:
-            info += f':<b>  {datetime.fromtimestamp(fileinfo["modified"]):%Y-%m-%d %I:%M %p}</b>\n'
+        info = _("Uploaded") + self._format_modified(fileinfo["modified"]) + "\n"
 
         if "size" in fileinfo:
             info += _("Size") + f':  <b>{self.format_size(fileinfo["size"])}</b>\n'

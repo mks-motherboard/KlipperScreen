@@ -1,5 +1,5 @@
 import logging
-import datetime
+import time
 import gi
 
 gi.require_version("Gtk", "3.0")
@@ -142,11 +142,7 @@ class ScreenPanel:
         if seconds <= 0:
             return "-"
         days = seconds // 86400
-        seconds %= 86400
-        hours = seconds // 3600
-        seconds %= 3600
-        minutes = seconds // 60
-        eta = datetime.datetime.now() + datetime.timedelta(days=days, hours=hours, minutes=minutes)
+        eta = self._screen.clock.local_time(time.time() + seconds)
         if self._config.get_main_config().getboolean("24htime", True):
             return f"{self.format_time(total - elapsed)} | {eta:%H:%M} {f' +{days:2.0f}d' if days > 0 else ''}"
         return f"{self.format_time(total - elapsed)} | {eta:%I:%M %p} {f' +{days:2.0f}d' if days > 0 else ''}"

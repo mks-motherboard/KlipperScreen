@@ -6,7 +6,6 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk
 
-from datetime import datetime
 from ks_includes.screen_panel import ScreenPanel
 
 
@@ -118,9 +117,10 @@ class ConsolePanel(ScreenPanel):
 
         message = message.replace('\n', '\n         ')
 
+        timestamp = self._screen.clock.local_time(msgtime)
         self.labels['tb'].insert_markup(
             self.labels['tb'].get_end_iter(),
-            f'\n<span color="{COLORS["time"]}">{datetime.fromtimestamp(msgtime).strftime("%H:%M:%S")}</span> {message}',
+            f'\n<span color="{COLORS["time"]}">{timestamp:%H:%M:%S}</span> {message}',
             -1
         )
         # Limit the length

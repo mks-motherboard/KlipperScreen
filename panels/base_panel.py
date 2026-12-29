@@ -8,7 +8,6 @@ import netifaces
 gi.require_version("Gtk", "3.0")
 from gi.repository import GLib, Gtk, Pango
 from jinja2 import Environment
-from datetime import datetime
 from math import log
 
 from ks_includes.screen_panel import ScreenPanel
@@ -18,9 +17,7 @@ class BasePanel(ScreenPanel):
     def __init__(self, screen, title):
         super().__init__(screen, title)
         self.current_panel = None
-        self.time_min = -1
-        self.time_sec = -1
-        self.time_format = self._config.get_main_config().getboolean("24htime", True)
+        self.time_text = None
         self.time_update = None
         self.titlebar_items = []
         self.titlebar_name_type = None
@@ -98,7 +95,7 @@ class BasePanel(ScreenPanel):
         self.titlelbl.set_ellipsize(Pango.EllipsizeMode.END)
         self.set_title(title)
 
-        self.control['time'] = Gtk.Label("00:00 AM")
+        self.control['time'] = Gtk.Label("--:--")
         self.control['time_box'] = Gtk.Box()
         self.control['time_box'].set_halign(Gtk.Align.END)
         self.control['time_box'].pack_end(self.control['time'], True, True, 10)
@@ -348,18 +345,15 @@ class BasePanel(ScreenPanel):
             self.titlelbl.set_label(f"{self._screen.connecting_to_printer} | {self.title}")    
 
     def update_time(self):
-        now = datetime.now()
-        confopt = self._config.get_main_config().getboolean("24htime", True)
-        if now.second != self.time_sec:
-            self.update_title()
-            self.time_sec = now.second
-        if now.minute != self.time_min or self.time_format != confopt:
-            if confopt:
-                self.control['time'].set_text(f'{now:%H:%M }')
-            else:
-                self.control['time'].set_text(f'{now:%I:%M %p}')
-            self.time_min = now.minute
-            self.time_format = confopt
+        self.update_title()
+        if not self._screen.clock.ready:
+            return True
+        now = self._screen.clock.local_time()
+        use_24h = self._config.get_main_config().getboolean("24htime", True)
+        text = f'{now:%H:%M }' if use_24h else f'{now:%I:%M %p}'
+        if text != self.time_text:
+            self.control['time'].set_text(text)
+            self.time_text = text
         return True
 
     def show_estop(self, show=True):
