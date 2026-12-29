@@ -54,6 +54,10 @@ class SystemPanel(ScreenPanel):
 
         infogrid = Gtk.Grid()
         infogrid.get_style_context().add_class("system-program-grid")
+        local_version = Gtk.Label(label=f"KlipperScreen {self._screen.version}")
+        local_version.set_halign(Gtk.Align.START)
+        local_version.get_style_context().add_class('updater-item')
+        infogrid.attach(local_version, 0, 0, 3, 1)
         update_resp = self._screen.apiclient.send_request("machine/update/status")
 
         if not update_resp:
@@ -63,7 +67,7 @@ class SystemPanel(ScreenPanel):
             self.update_status = update_resp['result']
             vi = update_resp['result']['version_info']
             items = sorted(list(vi))
-            i = 0
+            i = 1
             for prog in items:
                 self.labels[prog] = Gtk.Label("")
                 self.labels[prog].set_hexpand(True)

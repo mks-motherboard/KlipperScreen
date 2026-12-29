@@ -1328,6 +1328,7 @@ class KlipperScreen(Gtk.Window):
 def main():
     version = functions.get_software_version()
     parser = argparse.ArgumentParser(description="KlipperScreen - A GUI for Klipper")
+    parser.add_argument("-v", "--version", action="version", version=f"KlipperScreen {version}")
     homedir = os.path.expanduser("~")
 
     parser.add_argument(
@@ -1342,15 +1343,18 @@ def main():
         help="Location of KlipperScreen logfile output"
     )
     args = parser.parse_args()
+    git_version = functions.get_git_version()
 
     functions.setup_logging(
         os.path.normpath(os.path.expanduser(args.logfile)),
-        version
+        version,
+        git_version
     )
 
     functions.patch_threading_excepthook()
 
     logging.info(f"KlipperScreen version: {version}")
+    logging.info(f"Git version: {git_version}")
     if not Gtk.init_check():
         logging.critical("Failed to initialize Gtk")
         raise RuntimeError

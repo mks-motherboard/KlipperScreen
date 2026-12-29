@@ -11,6 +11,7 @@ from queue import SimpleQueue as Queue
 
 import ctypes
 import struct
+from ks_includes.version import VERSION
 
 dpms_loaded = False
 try:
@@ -81,22 +82,20 @@ def get_wireless_interfaces():
 
 
 def get_software_version():
+    return VERSION
+
+
+def get_git_version():
     prog = ('git', '-C', os.path.dirname(__file__), 'describe', '--always',
             '--tags', '--long', '--dirty')
     try:
-        process = subprocess.Popen(prog, stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE)
-        ver, err = process.communicate()
-        retcode = process.wait()
-        if retcode == 0:
-            version = ver.strip()
-            if isinstance(version, bytes):
-                version = version.decode()
-            return version
-        else:
-            logging.debug(f"Error getting git version: {err}")
-    except OSError:
-        logging.exception("Error runing git describe")
+        result = subprocess.run(prog, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, timeout=3)
+        if result.returncode == 0:
+            return result.stdout.decode(errors="replace").strip() or "?"
+        logging.debug(f"Error getting git version: {result.stderr}")
+    except (OSError, subprocess.TimeoutExpired):
+        logging.debug("Unable to read Git version", exc_info=True)
     return "?"
 
 
@@ -125,11 +124,12 @@ def patch_threading_excepthook():
 
 # Rotating file handler based on Klipper and Moonraker's implementation
 class KlipperScreenLoggingHandler(logging.handlers.RotatingFileHandler):
-    def __init__(self, software_version, filename, **kwargs):
+    def __init__(self, software_version, filename, git_version="?", **kwargs):
         super(KlipperScreenLoggingHandler, self).__init__(filename, **kwargs)
         self.rollover_info = {
             'header': f"{'-' * 20}KlipperScreen Log Start{'-' * 20}",
-            'version': f"Git Version: {software_version}",
+            'version': f"KlipperScreen Version: {software_version}",
+            'git_version': f"Git Version: {git_version}",
         }
         lines = [line for line in self.rollover_info.values() if line]
         if self.stream is not None:
@@ -146,7 +146,7 @@ class KlipperScreenLoggingHandler(logging.handlers.RotatingFileHandler):
 
 
 # Logging based on Arksine's logging setup
-def setup_logging(log_file, software_version):
+def setup_logging(log_file, software_version, git_version="?"):
     root_logger = logging.getLogger()
     queue = Queue()
     queue_handler = logging.handlers.QueueHandler(queue)
@@ -159,7 +159,7 @@ def setup_logging(log_file, software_version):
     stdout_hdlr.setFormatter(stdout_fmt)
     fh = listener = None
     try:
-        fh = KlipperScreenLoggingHandler(software_version, log_file, maxBytes=4194304, backupCount=1)
+        fh = KlipperScreenLoggingHandler(software_version, log_file, git_version, maxBytes=4194304, backupCount=1)
         formatter = logging.Formatter('%(asctime)s [%(filename)s:%(funcName)s()] - %(message)s')
         fh.setFormatter(formatter)
         listener = logging.handlers.QueueListener(queue, fh, stdout_hdlr)
