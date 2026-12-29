@@ -479,14 +479,26 @@ class JobStatusPanel(ScreenPanel):
             self._screen._ws.klippy.gcode_script("SAVE_CONFIG")
 
     def restart(self, widget):
-        if self.filename != "none":
-            self.disable_button("restart")
-            self._screen._ws.klippy.print_start(self.filename)
-            self.new_print()
-            self._screen.filament_none = False
-            # self._screen.check_filament_time = None
-            self._screen.check_filament = [True, True]
-            self._screen.check_filament_cnt = 0
+        if self.filename == "none":
+            return
+        if (self._screen.updating or self._printer.print_job_active()
+                or self._printer.get_stat("virtual_sdcard", "update_locked")):
+            self._screen.show_popup_message(_("Printer busy"))
+            return
+        self.disable_button("restart")
+        if not self._screen._ws.klippy.print_start(self.filename, self._restart_result):
+            self.enable_button("restart")
+            self._screen.show_popup_message(_("Not connected"))
+
+    def _restart_result(self, response, method, params):
+        if "error" in response:
+            self.enable_button("restart")
+            self._screen.show_popup_message(response["error"].get("message", _("Error")))
+            return
+        self.new_print()
+        self._screen.filament_none = False
+        self._screen.check_filament = [True, True]
+        self._screen.check_filament_cnt = 0
 
     def resume(self, widget):
         self._screen._ws.klippy.print_resume()

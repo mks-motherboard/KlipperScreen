@@ -134,6 +134,9 @@ class SystemPanel(ScreenPanel):
         if program not in ALLOWED_SERVICES:
             return
 
+        if self._screen.updating or self._printer.print_job_active():
+            self._screen.show_popup_message(_("Printer busy"))
+            return
         logging.info(f"Restarting service: {program}")
         self._screen._ws.send_method("machine.services.restart", {"service": program})
 
@@ -142,6 +145,9 @@ class SystemPanel(ScreenPanel):
         if not self.update_status or (program != "full" and not info):
             return
 
+        if self._printer.print_job_active():
+            self._screen.show_popup_message(_("Printer busy"))
+            return
         scroll = self._gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
 
@@ -155,15 +161,21 @@ class SystemPanel(ScreenPanel):
             label.set_markup('<b>' + _("Perform a full upgrade?") + '</b>')
             vbox.add(label)
         elif 'configured_type' in info and info['configured_type'] == 'git_repo':
-            if not info['is_valid'] or info['is_dirty']:
-                label.set_markup(_("Do you want to recover %s?") % program)
+            problem = self._git_problem(info)
+            if problem:
+                if not self._can_recover(info):
+                    self._screen.show_popup_message(problem)
+                    return
+                label.set_text(f"{problem}\n" + _("Do you want to recover %s?") % program
+                               + "\n" + _("Recovery can discard local changes."))
                 vbox.add(label)
                 scroll.add(vbox)
                 recoverybuttons = [
                     {"name": _("Recover Hard"), "response": Gtk.ResponseType.OK},
-                    {"name": _("Recover Soft"), "response": Gtk.ResponseType.APPLY},
                     {"name": _("Cancel"), "response": Gtk.ResponseType.CANCEL}
                 ]
+                if self._can_recover(info, hard=False):
+                    recoverybuttons.insert(1, {"name": _("Recover Soft"), "response": Gtk.ResponseType.APPLY})
                 dialog = self._gtk.Dialog(self._screen, recoverybuttons, scroll, self.reset_confirm, program)
                 dialog.set_title(_("Recover"))
                 return
@@ -250,39 +262,81 @@ class SystemPanel(ScreenPanel):
             self.reset_repo(self, program, False)
 
     def reset_repo(self, widget, program, hard):
-        if self._screen.updating:
+        info = self.update_status.get("version_info", {}).get(program, {})
+        if not self._can_recover(info, hard):
             return
-        self._screen.base_panel.show_update_dialog()
         msg = _("Starting recovery for") + f' {program}...'
-        self._screen._websocket_callback("notify_update_response",
-                                         {'application': {program}, 'message': msg, 'complete': False})
-        logging.info(f"Sending machine.update.recover name: {program} hard: {hard}")
-        self._screen._ws.send_method("machine.update.recover", {"name": program, "hard": hard})
+        self._start_update("machine.update.recover", {"name": program, "hard": hard}, msg)
 
     def update_program(self, widget, program):
-        if self._screen.updating or not self.update_status:
+        if not self.update_status:
             return
-
-        if program in self.update_status.get('version_info', {}):
-            info = self.update_status['version_info'][program]
-            # logging.info(f"program: {info}")
+        if program != "full":
+            info = self.update_status.get("version_info", {}).get(program)
+            if not info:
+                return
             if info.get('configured_type') == 'git_repo':
-                if not info.get('is_valid') or info.get('is_dirty') or self._git_is_current(info):
+                if self._git_problem(info) or self._git_is_current(info):
                     return
             elif info.get('package_count') == 0 or (
                     'version' in info and info['version'] == info.get('remote_version')):
                 return
-        self._screen.base_panel.show_update_dialog()
         msg = _("Updating") if program == "full" else _("Starting update for") + f' {program}...'
-        self._screen._websocket_callback("notify_update_response",
-                                         {'application': {program}, 'message': msg, 'complete': False})
-
         if program in ['klipper', 'moonraker', 'system', 'full']:
-            logging.info(f"Sending machine.update.{program}")
-            self._screen._ws.send_method(f"machine.update.{program}")
+            self._start_update(f"machine.update.{program}", {}, msg)
         else:
-            logging.info(f"Sending machine.update.client name: {program}")
-            self._screen._ws.send_method("machine.update.client", {"name": program})
+            self._start_update("machine.update.client", {"name": program}, msg)
+
+    def _start_update(self, method, params, msg):
+        if self._screen.updating or self.update_status.get("busy") or self._printer.print_job_active():
+            self._screen.show_popup_message(_("Printer busy"))
+            return
+        panel = self._screen.base_panel
+        panel.process_update("notify_update_response", {"message": msg, "complete": False})
+        if not self._screen._ws.send_method(method, params, self._update_result, panel.update_dialog):
+            panel.complete_update(_("Not connected"))
+
+    def _update_result(self, result, method, params, dialog):
+        # Rejections and no-op updates can return without a progress event.
+        panel = self._screen.base_panel
+        if dialog is not panel.update_dialog:
+            return
+        if "error" in result:
+            error = result["error"]
+            panel.complete_update(error.get("message", _("Error")) if isinstance(error, dict) else str(error))
+        else:
+            panel.complete_update(_("Update request finished."))
+
+    @staticmethod
+    def _can_recover(info, hard=True):
+        state = info.get("git_status")
+        if hard:
+            return state in ("dirty", "diverged", "corrupt", "detached")
+        return state == "dirty" or (state == "diverged" and info.get("remote_alias") not in
+                                    ("origin_backup", "gitee_backup"))
+
+    @staticmethod
+    def _git_problem(info):
+        state = info.get("git_status")
+        messages = {
+            "ahead": _("Local ahead"),
+            "diverged": _("Diverged"),
+            "dirty": _("Local changes"),
+            "detached": _("Detached HEAD"),
+            "unavailable": _("Source offline"),
+            "corrupt": _("Corrupt repo"),
+            "invalid": _("Invalid"),
+            "no_tag": _("No release tag"),
+        }
+        if state in messages:
+            return messages[state]
+        if info.get("is_dirty"):
+            return messages["dirty"]
+        if info.get("detached"):
+            return messages["detached"]
+        if not info.get("is_valid"):
+            return messages["invalid"]
+        return None
 
     def update_program_info(self, p):
 
@@ -305,18 +359,23 @@ class SystemPanel(ScreenPanel):
                 self._needs_update(p, local="", remote=info['package_count'])
 
         elif 'configured_type' in info and info['configured_type'] == 'git_repo':
-            if info['is_valid'] and not info['is_dirty']:
+            info = dict(info)
+            for version, ref in (("version", "current_hash"), ("remote_version", "remote_hash")):
+                if info.get(version) in (None, "", "?"):
+                    info[version] = (info.get(ref) or "?")[:8]
+            problem = self._git_problem(info)
+            if not problem:
                 if self._git_is_current(info):
                     self._already_updated(p, info)
                 else:
                     self.labels[p].set_markup(f"<b>{p}</b>\n{info['version']} -> {info['remote_version']}")
                     self._needs_update(p, info['version'], info['remote_version'])
             else:
-                logging.info(f"Invalid {p} {info['version']}")
+                logging.info(f"{problem} {p} {info['version']}")
                 self.labels[p].set_markup(f"<b>{p}</b>\n{info['version']}")
-                self.labels[f"{p}_status"].set_label(_("Invalid"))
+                self.labels[f"{p}_status"].set_label(problem)
                 self.labels[f"{p}_status"].get_style_context().add_class('invalid')
-                self.labels[f"{p}_status"].set_sensitive(True)
+                self.labels[f"{p}_status"].set_sensitive(self._can_recover(info))
             remote, branch = info.get('remote_alias'), info.get('branch')
             if remote and branch and remote != '?' and branch != '?':
                 source = GLib.markup_escape_text(f"{remote}/{branch}")
@@ -330,6 +389,8 @@ class SystemPanel(ScreenPanel):
 
     @staticmethod
     def _git_is_current(info):
+        if info.get("git_status") in ("current", "update_available"):
+            return info["git_status"] == "current"
         current, remote = info.get('current_hash'), info.get('remote_hash')
         if current and remote and current != '?' and remote != '?':
             return current == remote

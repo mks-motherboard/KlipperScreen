@@ -237,18 +237,8 @@ class BasePanel(ScreenPanel):
                 self.labels['update_progress'].set_text(
                     f"{self.labels['update_progress'].get_text().strip()}\n"
                     f"{data['message']}\n")
-            with contextlib.suppress(KeyError):
-                if data['complete']:
-                    logging.info("Update complete")
-                    if self.update_dialog is not None:
-                        try:
-                            self.update_dialog.set_response_sensitive(Gtk.ResponseType.OK, True)
-                            self.update_dialog.get_widget_for_response(Gtk.ResponseType.OK).show()
-                        except AttributeError:
-                            logging.error("error trying to show the updater button the dialog might be closed")
-                            self._screen.updating = False
-                            for dialog in self._screen.dialogs:
-                                self._gtk.remove_dialog(dialog)
+            if data.get("complete"):
+                self.complete_update()
 
         if action != "notify_status_update" or self._screen.printer is None:
             return
@@ -408,17 +398,34 @@ class BasePanel(ScreenPanel):
         dialog.set_title(_("Updating"))
         self.update_dialog = dialog
         self._screen.updating = True
+        self.update_complete = False
+
+    def complete_update(self, message=None):
+        if self.update_dialog is None or self.update_complete:
+            return
+        self.update_complete = True
+        if message:
+            progress = self.labels['update_progress']
+            progress.set_text(f"{progress.get_text().strip()}\n{message}\n")
+        self.update_dialog.set_response_sensitive(Gtk.ResponseType.OK, True)
+        self.update_dialog.get_widget_for_response(Gtk.ResponseType.OK).show()
+
+    def dismiss_update_dialog(self):
+        self._screen.updating = False
+        dialog, self.update_dialog = self.update_dialog, None
+        if dialog is not None:
+            self._gtk.remove_dialog(dialog)
 
     def finish_updating(self, dialog, response_id):
         if response_id != Gtk.ResponseType.OK:
             return
         logging.info("Finishing update")
-        self._screen.updating = False
-        self._gtk.remove_dialog(dialog)
+        self.dismiss_update_dialog()
         self._screen._menu_go_back(home=True)
 
     def close_update_dialog(self, *args):
         logging.info("Closing update dialog")
+        self._screen.updating = False
         if self.update_dialog in self._screen.dialogs:
             self._screen.dialogs.remove(self.update_dialog)
         self.update_dialog = None

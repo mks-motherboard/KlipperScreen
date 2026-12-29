@@ -140,9 +140,14 @@ class ZCalibratePanel(ScreenPanel):
         self.labels['popover'].set_relative_to(widget)
         self.labels['popover'].show_all()
 
+    def _calibration_locked(self):
+        return (self._screen.updating or self._printer.print_job_active()
+                or bool(self._printer.get_stat("virtual_sdcard", "update_locked")))
+
     def start_calibration(self, widget, method):
         self.labels['popover'].popdown()
-        if self.calibration_pending or self._printer.busy or self._printer.get_stat("manual_probe", "is_active"):
+        if (self.calibration_pending or self._printer.busy or self._calibration_locked()
+                or self._printer.get_stat("manual_probe", "is_active")):
             return
         # Submit one ordered script: Klipper stops executing it on the first
         # failed home/move/probe, so ACCEPT cannot run after a failed probe.
@@ -173,6 +178,9 @@ class ZCalibratePanel(ScreenPanel):
             commands.append(KlippyGcodes.Z_ENDSTOP_CALIBRATE)
         else:
             return
+        if self._printer.get_stat("virtual_sdcard", "recovery_version") == 2:
+            # Klipper checks the job state under the same G-code lock as G28.
+            commands.insert(0, "MKS_CHECK_CALIBRATION")
         self._send_calibration_script("\n".join(commands))
 
     def _send_calibration_script(self, script, on_success=None):
@@ -186,6 +194,7 @@ class ZCalibratePanel(ScreenPanel):
         if not sent:
             self.calibration_pending = False
             self.process_busy(self._printer.busy)
+            self._screen.show_popup_message(_("Not connected"))
 
     def _calibration_response(self, result, method, params, on_success=None):
         self.calibration_pending = False
@@ -282,7 +291,7 @@ class ZCalibratePanel(ScreenPanel):
         return f'G0 X{x_position} Y{y_position} F3000'
 
     def process_busy(self, busy):
-        if busy or self.calibration_pending:
+        if busy or self.calibration_pending or self._calibration_locked():
             for button in self.buttons:
                 self.buttons[button].set_sensitive(False)
         elif self._printer.get_stat("manual_probe", "is_active"):
@@ -299,7 +308,7 @@ class ZCalibratePanel(ScreenPanel):
                 self.widgets['zposition'].set_text("Z: ?")
             elif "gcode_move" in data and "gcode_position" in data['gcode_move']:
                 self.update_position(data['gcode_move']['gcode_position'])
-            if "manual_probe" in data:
+            if {"manual_probe", "print_stats", "pause_resume", "virtual_sdcard"}.intersection(data):
                 self.process_busy(self._printer.busy)
         elif action == "notify_gcode_response":
             if "out of range" in data.lower():
@@ -322,7 +331,8 @@ class ZCalibratePanel(ScreenPanel):
         self.distance = distance
 
     def move(self, widget, direction):
-        if self.calibration_pending or not self._printer.get_stat("manual_probe", "is_active"):
+        if (self.calibration_pending or self._calibration_locked()
+                or not self._printer.get_stat("manual_probe", "is_active")):
             return
         self._screen._ws.klippy.gcode_script(KlippyGcodes.testz_move(f"{direction}{self.distance}"))
 
@@ -333,7 +343,8 @@ class ZCalibratePanel(ScreenPanel):
         self._send_calibration_script(KlippyGcodes.ABORT, self._screen._menu_go_back)
 
     def accept(self, widget):
-        if self.calibration_pending or not self._printer.get_stat("manual_probe", "is_active"):
+        if (self.calibration_pending or self._calibration_locked()
+                or not self._printer.get_stat("manual_probe", "is_active")):
             return
         logging.info("Accepting Z position")
         self._send_calibration_script(KlippyGcodes.ACCEPT)

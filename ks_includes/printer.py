@@ -251,6 +251,13 @@ class Printer:
             return
         return self.power_devices[device]['status']
 
+    def print_job_active(self):
+        return (self.state in ("printing", "paused")
+                or self.get_stat("print_stats", "state") in ("printing", "paused")
+                or bool(self.get_stat("pause_resume", "is_paused"))
+                or bool(self.get_stat("virtual_sdcard", "is_active"))
+                or bool(self.get_stat("virtual_sdcard", "recovering")))
+
     def get_stat(self, stat, substat=None):
         if self.data is None or stat not in self.data:
             return {}

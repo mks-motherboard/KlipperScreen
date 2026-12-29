@@ -229,6 +229,8 @@ class PrintPanel(ScreenPanel):
             self.dir_panels[fullpath] = Gtk.Grid()
 
     def image_load(self, filepath):
+        if filepath not in self.labels['files']:
+            return False
         pixbuf = self.get_file_image(filepath, small=True)
         if pixbuf is not None:
             self.labels['files'][filepath]['icon'].set_image(Gtk.Image.new_from_pixbuf(pixbuf))
@@ -303,7 +305,7 @@ class PrintPanel(ScreenPanel):
         ]
 
         label = Gtk.Label()
-        label.set_markup(f"<b>{filename}</b>\n")
+        label.set_markup(f"<b>{GLib.markup_escape_text(filename)}</b>\n")
         label.set_hexpand(True)
         label.set_halign(Gtk.Align.CENTER)
         label.set_vexpand(True)
@@ -323,19 +325,33 @@ class PrintPanel(ScreenPanel):
             image.set_vexpand(False)
             grid.attach_next_to(image, label, Gtk.PositionType.BOTTOM, 1, 1)
 
-        dialog = self._gtk.Dialog(self._screen, buttons, grid, self.confirm_print_response, filename)
+        dialog = self._gtk.Dialog(self._screen, buttons, grid, self.confirm_print_response, filename,
+                                  self._files.get_file_info(filename))
         dialog.set_title(_("Print"))
 
-    def confirm_print_response(self, dialog, response_id, filename):
+    def confirm_print_response(self, dialog, response_id, filename, entry):
         self._gtk.remove_dialog(dialog)
-        if response_id == Gtk.ResponseType.CANCEL:
+        if response_id != Gtk.ResponseType.OK:
+            return
+        if entry is not self._files.get_file_info(filename):
+            self._screen.show_popup_message(_("File changed. Check the preview again."))
+            return
+        if (self._screen.updating or self._printer.print_job_active()
+                or self._printer.get_stat("virtual_sdcard", "update_locked")):
+            self._screen.show_popup_message(_("Printer busy"))
             return
         logging.info(f"Starting print: {filename}")
-        self._screen._ws.klippy.print_start(filename)
+        if not self._screen._ws.klippy.print_start(filename, self._start_result):
+            self._screen.show_popup_message(_("Not connected"))
+            return
         self._screen.filament_none = False
         # self._screen.check_filament_time = None
         self._screen.check_filament = [True,True]
         self._screen.check_filament_cnt = 0
+
+    def _start_result(self, response, method, params):
+        if "error" in response:
+            self._screen.show_popup_message(response["error"].get("message", _("Error")))
 
     def delete_file(self, filename):
         directory = os.path.join("gcodes", os.path.dirname(filename)) if os.path.dirname(filename) else "gcodes"
