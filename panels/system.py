@@ -77,13 +77,26 @@ class SystemPanel(ScreenPanel):
     def refresh_updates(self, widget=None):
         self.refresh.set_sensitive(False)
         self._screen.show_popup_message(_("Checking for updates, please wait..."), level=1)
-        GLib.timeout_add_seconds(1, self.get_updates, "true")
+        # A multi-source fetch can outlast the REST client's three-second timeout.
+        if not self._screen._ws.send_method("machine.update.status", {"refresh": True}, self._refresh_done):
+            self._refresh_done(None)
 
-    def get_updates(self, refresh="false"):
-        update_resp = self._screen.apiclient.send_request(f"machine/update/status?refresh={refresh}")
-        self._apply_update_status(update_resp)
+    def _refresh_done(self, response, *args):
         self.refresh.set_sensitive(True)
         self._screen.close_popup_message()
+        if response and 'version_info' in response.get('result', {}):
+            self._apply_update_status(response)
+        else:
+            self._screen.show_popup_message(_("Refresh") + " - " + _("Error"), level=2)
+
+    def process_update(self, action, data):
+        if action == "notify_update_refreshed" and 'version_info' in data:
+            self._apply_update_status({'result': data})
+
+    def get_updates(self):
+        response = self._screen.apiclient.send_request("machine/update/status")
+        if response:
+            self._apply_update_status(response)
 
     def _apply_update_status(self, response):
         self.update_status = response.get('result', {}) if response else {}
