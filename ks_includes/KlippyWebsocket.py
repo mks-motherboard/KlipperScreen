@@ -196,7 +196,7 @@ class MoonrakerApi:
     def get_file_dir(self, path='gcodes', callback=None, *args):
         logging.debug("Sending server.files.directory")
         return self._ws.send_method(
-            "server.files.list",
+            "server.files.directory",
             {"path": path},
             callback,
             *args

@@ -14,6 +14,8 @@ class KlippyFiles:
         self.files = {}
         self.filelist = []
         self.gcodes_path = None
+        self._metadata_pending = {}
+        self._metadata_retry = {}
 
     def initialize(self):
         if "virtual_sdcard" in self._screen.printer.get_config_section_list():
@@ -28,63 +30,93 @@ class KlippyFiles:
         self.files = None
         self.filelist = None
         self.gcodes_path = None
+        self._metadata_pending.clear()
+        self._metadata_retry.clear()
 
-    def _callback(self, result, method, params):
+    @staticmethod
+    def _is_print_file(filename):
+        # Ignore hidden metadata, thumbnails and macOS AppleDouble files.
+        if not isinstance(filename, str):
+            return False
+        parts = filename.replace("\\", "/").split("/")
+        return (all(part and not part.startswith(".") for part in parts)
+                and os.path.splitext(filename)[1].lower() in (".gcode", ".g", ".gco", ".ufp", ".nc"))
+
+    def _callback(self, result, method, params, entry=None, retry=False):
+        if self._screen is None:
+            return False
         if method == "server.files.list":
             if "result" in result and isinstance(result['result'], list):
                 newfiles = []
                 deletedfiles = self.filelist.copy()
                 for item in result['result']:
-                    file = item['filename'] if "filename" in item else item['path']
+                    file = item.get('path', item.get('filename', ''))
+                    if not self._is_print_file(file):
+                        continue
                     if file in self.files:
-                        deletedfiles.remove(file)
+                        if file in deletedfiles:
+                            deletedfiles.remove(file)
                     else:
                         newfiles.append(file)
                         self.add_file(item, False)
-
-                if newfiles or len(deletedfiles) > 0:
+                # Remove from the cache before notifying, exactly once.
+                for file in deletedfiles:
+                    self.remove_file(file, False)
+                if newfiles or deletedfiles:
                     self.run_callbacks(newfiles, deletedfiles)
-
-                if len(deletedfiles) > 0:
-                    for file in deletedfiles:
-                        self.remove_file(file)
         elif method == "server.files.directory":
             if "result" in result:
                 directory = params['path'][7:] if params['path'].startswith('gcodes/') else params['path']
-                if directory[-1] == '/':
-                    directory = directory[:-1]
-
+                directory = directory.rstrip('/')
                 newfiles = []
                 for file in result['result']['files']:
-                    fullpath = f"{directory}/{file['filename']}"
-                    if fullpath not in self.filelist:
+                    fullpath = f"{directory}/{file['filename']}" if directory else file['filename']
+                    if self._is_print_file(fullpath) and fullpath not in self.filelist:
+                        self.add_file(dict(file, path=fullpath), False)
                         newfiles.append(fullpath)
 
                 if newfiles:
                     self.run_callbacks(newfiles)
         elif method == "server.files.metadata":
-            if "error" in result.keys():
-                logging.debug(f"Error in getting metadata for {params['filename']}. Retrying in 6 seconds")
-                return
+            filename = params['filename']
+            if self.files.get(filename) is not entry or entry is None:
+                return False
+            if self._metadata_pending.get(filename) is entry:
+                self._metadata_pending.pop(filename, None)
+            metadata = result.get('result')
+            if "error" in result or not isinstance(metadata, dict):
+                if not retry and self._metadata_retry.get(filename) is not entry:
+                    self._metadata_retry[filename] = entry
+                    GLib.timeout_add_seconds(6, self._retry_metadata, filename, entry)
+                    logging.debug(f"Metadata unavailable for {filename}; retrying once in 6 seconds")
+                else:
+                    logging.debug(f"Metadata unavailable for {filename}; waiting for file update")
+                return False
 
-            for x in result['result']:
-                self.files[params['filename']][x] = result['result'][x]
-            if "thumbnails" in self.files[params['filename']]:
-                self.files[params['filename']]['thumbnails'].sort(key=lambda y: y['size'], reverse=True)
-
-                for thumbnail in self.files[params['filename']]['thumbnails']:
+            self._metadata_retry.pop(filename, None)
+            entry.update(metadata)
+            thumbnails = entry.get('thumbnails')
+            if isinstance(thumbnails, list):
+                thumbnails[:] = [t for t in thumbnails if isinstance(t, dict) and t.get('relative_path')]
+                thumbnails.sort(key=lambda t: t.get('size', 0), reverse=True)
+                for thumbnail in thumbnails:
+                    path = os.path.join(os.path.dirname(filename), thumbnail['relative_path'])
                     thumbnail['local'] = False
                     if self.gcodes_path is not None:
-                        fpath = os.path.join(self.gcodes_path, params['filename'])
-                        fdir = os.path.dirname(fpath)
-                        path = os.path.join(fdir, thumbnail['relative_path'])
-                        if os.access(path, os.R_OK):
+                        local_path = os.path.join(self.gcodes_path, path)
+                        if os.access(local_path, os.R_OK):
                             thumbnail['local'] = True
-                            thumbnail['path'] = path
-                    if thumbnail['local'] is False:
-                        fdir = os.path.dirname(params['filename'])
-                        thumbnail['path'] = os.path.join(fdir, thumbnail['relative_path'])
-            self.run_callbacks(mods=[params['filename']])
+                            path = local_path
+                    thumbnail['path'] = path
+            self.run_callbacks(mods=[filename])
+        return False
+
+    def _retry_metadata(self, filename, entry):
+        if (self._screen is not None and self.files.get(filename) is entry
+                and self._metadata_retry.get(filename) is entry):
+            self._metadata_retry.pop(filename, None)
+            self.request_metadata(filename, retry=True)
+        return False
 
     def add_file(self, item, notify=True):
         if 'filename' not in item and 'path' not in item:
@@ -92,6 +124,8 @@ class KlippyFiles:
             return
 
         filename = item['path'] if "path" in item else item['filename']
+        if not self._is_print_file(filename):
+            return
         if filename in self.filelist:
             logging.info(f"File already exists: {filename}")
             self.request_metadata(filename)
@@ -109,33 +143,40 @@ class KlippyFiles:
             self.run_callbacks(newfiles=[filename])
 
     def add_file_callback(self, callback):
-        try:
+        if self.callbacks is not None and callback not in self.callbacks:
             self.callbacks.append(callback)
-        except Exception as e:
-            logging.debug(f"Callback not found: {callback}:\n{e}")
 
     def process_update(self, data):
-        if 'item' in data and data['item']['root'] != 'gcodes':
-            return
+        if self._screen is None or ('item' in data and data['item'].get('root') != 'gcodes'):
+            return False
 
-        if data['action'] == "create_dir":
-            self._screen._ws.klippy.get_file_dir(f"gcodes/{data['item']['path']}", self._callback)
-        elif data['action'] == "create_file":
+        action = data['action']
+        if action in ("create_file", "delete_file", "modify_file") and not self._is_print_file(data['item']['path']):
+            return False
+        if action == "create_file":
             self.add_file(data['item'])
         elif data['action'] == "delete_file":
             self.remove_file(data['item']['path'])
         elif data['action'] == "modify_file":
             self.request_metadata(data['item']['path'])
         elif data['action'] == "move_file":
-            self.add_file(data['item'], False)
-            self.remove_file(data['source_item']['path'], False)
-            self.run_callbacks(newfiles=[data['item']['path']], deletedfiles=[data['source_item']['path']])
+            src, dst = data['source_item']['path'], data['item']['path']
+            newfiles, deletedfiles = [], []
+            if src != dst and src in self.files:
+                self.remove_file(src, False)
+                deletedfiles.append(src)
+            if self._is_print_file(dst):
+                if dst not in self.files:
+                    newfiles.append(dst)
+                self.add_file(data['item'], False)
+            if newfiles or deletedfiles:
+                self.run_callbacks(newfiles=newfiles, deletedfiles=deletedfiles)
         self._screen._ws.klippy.get_file_list(self._callback)
         return False
 
     def remove_file_callback(self, callback):
-        if callback in self.callbacks:
-            self.callbacks.pop(self.callbacks.index(callback))
+        if self.callbacks is not None and callback in self.callbacks:
+            self.callbacks.remove(callback)
 
     def file_exists(self, filename):
         return filename in self.filelist
@@ -158,12 +199,24 @@ class KlippyFiles:
     def has_thumbnail(self, filename):
         if filename not in self.files:
             return False
-        return "thumbnails" in self.files[filename] and len(self.files[filename]) > 0
+        thumbnails = self.files[filename].get('thumbnails')
+        return isinstance(thumbnails, list) and bool(thumbnails)
 
-    def request_metadata(self, filename):
-        if filename not in self.filelist:
+    def request_metadata(self, filename, retry=False):
+        if self._screen is None or not self._is_print_file(filename):
             return False
-        self._screen._ws.klippy.get_file_metadata(filename, self._callback)
+        entry = self.files.get(filename)
+        if entry is None or self._metadata_pending.get(filename) is entry:
+            return False
+        self._metadata_pending[filename] = entry
+        try:
+            sent = self._screen._ws.klippy.get_file_metadata(filename, self._callback, entry, retry)
+        except Exception:
+            logging.exception(f"Unable to request metadata for {filename}")
+            sent = False
+        if not sent:
+            self._metadata_pending.pop(filename, None)
+        return False
 
     def refresh_files(self):
         self._screen._ws.klippy.get_file_list(self._callback)
@@ -175,6 +228,8 @@ class KlippyFiles:
 
         self.filelist.remove(filename)
         self.files.pop(filename, None)
+        self._metadata_pending.pop(filename, None)
+        self._metadata_retry.pop(filename, None)
 
         if notify is True:
             self.run_callbacks(deletedfiles=[filename])
@@ -186,11 +241,15 @@ class KlippyFiles:
             deletedfiles = []
         if newfiles is None:
             newfiles = []
-        if len(self.callbacks) <= 0:
+        if not self.callbacks:
             return False
         for cb in self.callbacks:
-            args = newfiles, deletedfiles, mods
-            GLib.idle_add(cb, *args)
+            GLib.idle_add(self._dispatch_callback, cb, newfiles, deletedfiles, mods)
+        return False
+
+    def _dispatch_callback(self, callback, newfiles, deletedfiles, mods):
+        if self.callbacks is not None and callback in self.callbacks:
+            callback(newfiles, deletedfiles, mods)
         return False
 
     def get_file_list(self):
