@@ -114,6 +114,7 @@ class KlipperScreen(Gtk.Window):
 
         self.allow_poweroff = True
         self.poweroff_filename = ""
+        self.poweroff_version = None
         self.path = "/home/mks/printer_data/config/PowerOffData.cfg"
         self.was_interrupted = False
 
@@ -254,7 +255,7 @@ class KlipperScreen(Gtk.Window):
                                 "info"],
                 "toolhead": ["homed_axes", "estimated_print_time", "print_time", "position", "extruder",
                              "max_accel", "max_accel_to_decel", "max_velocity", "square_corner_velocity"],
-                "virtual_sdcard": ["file_position", "is_active", "progress"],
+                "virtual_sdcard": None,
                 "webhooks": ["state", "state_message"],
                 "firmware_retraction": ["retract_length", "retract_speed", "unretract_extra_length", "unretract_speed"],
                 "motion_report": ["live_position", "live_velocity", "live_extruder_velocity"],
@@ -714,16 +715,19 @@ class KlipperScreen(Gtk.Window):
 
     def read_poweroff(self):
         allvars = {}
-        varfile = configparser.ConfigParser()
+        varfile = configparser.ConfigParser(interpolation=None)
         if os.path.exists(self.path):
             try:
-                varfile.read(self.path)
+                varfile.read(self.path, encoding="utf-8")
                 if varfile.has_section('Variables'):
                     for name, val in varfile.items('Variables'):
                         allvars[name] = ast.literal_eval(val)
                 if 'was_interrupted' in allvars and 'filename' in allvars:
                     if (allvars['was_interrupted'] is True and allvars.get('filename')
+                            and isinstance(allvars['filename'], str)
                             and type(allvars.get('byte')) is int and allvars['byte'] > 0):
+                        state = allvars.get('resume_state')
+                        self.poweroff_version = state.get('version') if isinstance(state, dict) else None
                         self.poweroff_filename = allvars['filename']
                         return True
             except Exception as err:
@@ -731,16 +735,25 @@ class KlipperScreen(Gtk.Window):
 
         return False
 
+    def _recovery_warning(self):
+        if self.printer.get_stat("virtual_sdcard", "recovery_version") != 2:
+            return _("Update Klipper before resuming this print.")
+        if self.poweroff_version != 2:
+            return _("This checkpoint is incomplete. The print cannot be resumed safely.")
+        return None
+
     def poweroff_warning(self, filename, error=None):
-        warnings = "Restore power off files: "
+        warning = self._recovery_warning()
         buttons = [
-            {"name": _("Retry") if error else _("Print"), "response": Gtk.ResponseType.OK},
             {"name": _("Later"), "response": Gtk.ResponseType.CLOSE},
             {"name": _("Discard"), "response": Gtk.ResponseType.CANCEL}
         ]
+        if not warning:
+            buttons.insert(0, {"name": _("Retry") if error else _("Resume"), "response": Gtk.ResponseType.OK})
 
         label = Gtk.Label()
-        label.set_text(f"{error}\n\n{filename}" if error else f"{warnings}{filename}")
+        prompt = error or warning or _("Resume after power loss?")
+        label.set_text(f"{prompt}\n\n{filename}")
         label.set_hexpand(True)
         label.set_halign(Gtk.Align.CENTER)
         label.set_vexpand(True)
@@ -752,16 +765,38 @@ class KlipperScreen(Gtk.Window):
 
     def power_ks(self, widget, response_id, filename):
         self.gtk.remove_dialog(widget)
-        if response_id != Gtk.ResponseType.OK:
-            self.show_panel('main_panel', "main_menu", None, 2, items=self._config.get_menu_items("__main"))
-            self.base_panel_show_all()
-            if response_id == Gtk.ResponseType.CANCEL:
-                self._ws.klippy.gcode_script("SAVE_VARIABLE VARIABLE=was_interrupted VALUE=False")
+        if response_id not in (Gtk.ResponseType.OK, Gtk.ResponseType.CANCEL):
+            self._recovery_menu()
             return
-        logging.info("Recovering print: %s", filename)
-        command = "SDCARD_RECOVER_FILE FILEHEX=" + filename.encode("utf8").hex()
-        if not self._ws.klippy.gcode_script(command, self._recovery_result):
-            self.show_popup_message(_("Not connected"))
+        if (self.updating or self.printer.print_job_active()
+                or self.printer.get_stat("virtual_sdcard", "update_locked")):
+            self.show_popup_message(_("Printer busy"))
+            return
+        if not self.read_poweroff() or self.poweroff_filename != filename:
+            self.state_ready(wait=False)
+            return
+        if response_id == Gtk.ResponseType.CANCEL:
+            command = "SAVE_VARIABLE VARIABLE=was_interrupted VALUE=False"
+            callback = self._discard_result
+        else:
+            if self._recovery_warning():
+                self.poweroff_warning(filename)
+                return
+            logging.info("Recovering print: %s", filename)
+            command = "SDCARD_RECOVER_FILE FILEHEX=" + filename.encode("utf8").hex()
+            callback = self._recovery_result
+        if not self._ws.klippy.gcode_script(command, callback):
+            self.poweroff_warning(filename, _("Not connected"))
+
+    def _recovery_menu(self):
+        self.show_panel('main_panel', "main_menu", None, 2, items=self._config.get_menu_items("__main"))
+        self.base_panel_show_all()
+
+    def _discard_result(self, response, method, params):
+        if "error" in response or self.read_poweroff():
+            self.poweroff_warning(self.poweroff_filename, _("Failed to discard the checkpoint."))
+        else:
+            self._recovery_menu()
 
     def _recovery_result(self, response, method, params):
         if "error" in response:
