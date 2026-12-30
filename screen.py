@@ -758,27 +758,26 @@ class KlipperScreen(Gtk.Window):
             z = movement["last_position"][2] - movement["base_position"][2]
             current = state.get("current_layer") or "?"
             total = state.get("total_layer") or "?"
-            return f"Z {z:.3f} mm    {_('Layer:')} {current} / {total}"
+            text = f"Z {z:.3f} mm    {_('Layer:')} {current} / {total}"
+            xyz = state.get("machine_xyz")
+            if xyz is not None and abs(xyz[2] - z) >= .0005:
+                text = f"G-code {text}\nXYZ  {xyz[0]:.3f} / {xyz[1]:.3f} / {xyz[2]:.3f} mm"
+            return text
         except (KeyError, TypeError, IndexError, OverflowError):
             return ""
 
+    def _recovery_panel(self):
+        if self._cur_panels[-1:] != ["power_recovery"]:
+            self.show_panel("power_recovery", "power_recovery", _("Power loss recovery"), 2)
+            self.base_panel.show_estop(True)
+        return self.panels["power_recovery"]
+
     def _show_recovery(self):
-        if not self.recovery_pending:
-            self.recovery_pending = True
-            if "splash_screen" not in self._cur_panels:
-                self.show_panel("splash_screen", "splash_screen", None, 2)
-        stage = self.printer.get_stat("virtual_sdcard").get("recovery_stage")
-        title = {"heat": _("Preheating"), "home": _("Homing axes"),
-                 "position": _("Returning to print position")}.get(stage, _("Preparing"))
-        lines = [_("Power loss recovery") + " · " + title, self.recovery_detail]
-        for name, label in (("extruder", "T0"), ("extruder1", "T1"), ("heater_bed", _("Bed"))):
-            heater = self.printer.get_stat(name)
-            temp, target = heater.get("temperature"), heater.get("target")
-            if isinstance(temp, (int, float)) and isinstance(target, (int, float)):
-                lines.append(f"{label}   {temp:.1f} / {target:.0f} °C")
-        self.panels["splash_screen"].labels["text"].set_text("\n".join(filter(None, lines)))
+        self.recovery_pending = True
+        self._recovery_panel().start_progress()
 
     def read_poweroff(self):
+        self.recovery_detail = ""
         allvars = {}
         varfile = configparser.ConfigParser(interpolation=None)
         if os.path.exists(self.path):
@@ -817,20 +816,13 @@ class KlipperScreen(Gtk.Window):
         if not warning:
             buttons.insert(0, {"name": _("Retry") if error else _("Resume"), "response": Gtk.ResponseType.OK})
 
-        label = Gtk.Label()
         prompt = error or warning or _("Resume after power loss?")
-        label.set_text("\n".join(filter(None, (prompt, filename, self.recovery_detail))))
-        label.set_hexpand(True)
-        label.set_halign(Gtk.Align.CENTER)
-        label.set_vexpand(True)
-        label.set_valign(Gtk.Align.CENTER)
-        label.set_line_wrap(True)
-        label.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
-
-        self.gtk.Dialog(self, buttons, label, self.power_ks, filename)
+        text = "\n".join(filter(None, (prompt, filename, self.recovery_detail)))
+        self._recovery_panel().show_prompt(text, buttons, filename)
 
     def power_ks(self, widget, response_id, filename):
-        self.gtk.remove_dialog(widget)
+        if self.recovery_pending or self.discard_pending:
+            return
         if response_id not in (Gtk.ResponseType.OK, Gtk.ResponseType.CANCEL):
             self._recovery_menu()
             return
