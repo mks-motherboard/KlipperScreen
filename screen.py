@@ -3,9 +3,11 @@
 import argparse
 import json
 import logging
+import math
 import os
 import subprocess
 import pathlib
+import re
 import traceback  # noqa
 import locale
 import sys
@@ -27,10 +29,14 @@ from ks_includes.printer import Printer
 from ks_includes.widgets.keyboard import Keyboard
 from ks_includes.config import KlipperScreenConfig
 from ks_includes.screen_clock import ScreenClock
+from ks_includes.screen_panel import ScreenPanel
 from panels.base_panel import BasePanel
 from ks_includes.KlippyGcodes import KlippyGcodes
 
 logging.getLogger("urllib3").setLevel(logging.WARNING)
+
+RECOVERY_Z_MOVED = "Recovery XYZ mismatch: Z already moved"
+RECOVERY_Z_UNCERTAIN = "Recovery Z reference uncertain: previous direct lift"
 
 PRINTER_BASE_STATUS_OBJECTS = [
     'bed_mesh',
@@ -753,19 +759,23 @@ class KlipperScreen(Gtk.Window):
     recovery_requested = False
     discard_pending = False
     recovery_detail = ""
+    checkpoint_z_uncertain = False
+    poweroff_byte = None
 
-    def _checkpoint_detail(self, state):
+    def _checkpoint_detail(self, state, metadata=None):
         try:
             movement = state["movement"]
             z = movement["last_position"][2] - movement["base_position"][2]
-            current = state.get("current_layer") or "?"
-            total = state.get("total_layer") or "?"
-            text = f"Z {z:.3f} mm    {_('Layer:')} {current} / {total}"
+            layers = ScreenPanel.format_layers(state, metadata)
+            text = f"G-code Z {z:.3f} mm    {_('Layer:')} {layers}"
             xyz = state.get("machine_xyz")
-            if xyz is not None and abs(xyz[2] - z) >= .0005:
-                text = f"G-code {text}\nXYZ  {xyz[0]:.3f} / {xyz[1]:.3f} / {xyz[2]:.3f} mm"
+            if xyz is not None or state.get("source") == "auto":
+                if (not isinstance(xyz, list) or len(xyz) != 3
+                        or any(type(v) not in (int, float) or not math.isfinite(v) for v in xyz)):
+                    return ""
+                text += f"\n{_('Saved XYZ')}  {xyz[0]:.3f} / {xyz[1]:.3f} / {xyz[2]:.3f} mm"
             return text
-        except (KeyError, TypeError, IndexError, OverflowError):
+        except (KeyError, TypeError, ValueError, IndexError, OverflowError):
             return ""
 
     def _recovery_panel(self):
@@ -780,29 +790,40 @@ class KlipperScreen(Gtk.Window):
 
     def read_poweroff(self):
         self.recovery_detail = ""
-        allvars = {}
+        self.checkpoint_z_uncertain = False
+        self.poweroff_version = self.poweroff_byte = None
         varfile = configparser.ConfigParser(interpolation=None)
-        if os.path.exists(self.path):
-            try:
-                varfile.read(self.path, encoding="utf-8")
-                if varfile.has_section('Variables'):
-                    for name, val in varfile.items('Variables'):
-                        allvars[name] = ast.literal_eval(val)
-                if 'was_interrupted' in allvars and 'filename' in allvars:
-                    if (allvars['was_interrupted'] is True and allvars.get('filename')
-                            and isinstance(allvars['filename'], str)
-                            and type(allvars.get('byte')) is int and allvars['byte'] > 0):
-                        state = allvars.get('resume_state')
-                        self.poweroff_version = state.get('version') if isinstance(state, dict) else None
-                        self.recovery_detail = self._checkpoint_detail(state)
-                        self.poweroff_filename = allvars['filename']
-                        return True
-            except Exception as err:
-                pass
+        try:
+            varfile.read(self.path, encoding="utf-8")
+            if not varfile.has_section("Variables"):
+                return False
+            saved = {key: ast.literal_eval(value) for key, value in varfile.items("Variables")
+                     if key in ("was_interrupted", "filename", "byte", "resume_state")}
+        except (configparser.Error, OSError, ValueError, SyntaxError, TypeError, RecursionError):
+            logging.exception("Cannot read power recovery checkpoint")
+            return False
 
-        return False
+        if (saved.get("was_interrupted") is not True or not saved.get("filename")
+                or not isinstance(saved["filename"], str)
+                or type(saved.get("byte")) is not int or saved["byte"] <= 0):
+            return False
+        self.poweroff_filename = saved["filename"]
+        self.poweroff_byte = saved["byte"]
+        # An incomplete record may be kept or discarded. Never display another file's position.
+        state = saved.get("resume_state")
+        if isinstance(state, dict):
+            self.checkpoint_z_uncertain = state.get("recovery_z_uncertain") is True
+            if (state.get("filename") == self.poweroff_filename and state.get("byte") == self.poweroff_byte
+                    and isinstance(state.get("movement"), dict)):
+                metadata = self.files.get_file_info(self.poweroff_filename) if self.files else None
+                self.recovery_detail = self._checkpoint_detail(state, metadata)
+                if self.recovery_detail:
+                    self.poweroff_version = state.get("version")
+        return True
 
     def _recovery_warning(self):
+        if self.checkpoint_z_uncertain or self.printer.get_stat("virtual_sdcard", "recovery_z_uncertain") is True:
+            return self._recovery_message(RECOVERY_Z_UNCERTAIN)
         if self.printer.get_stat("virtual_sdcard", "recovery_version") != 2:
             return _("Update Klipper before resuming this print.")
         if self.poweroff_version != 2:
@@ -818,7 +839,9 @@ class KlipperScreen(Gtk.Window):
         if not warning:
             buttons.insert(0, {"name": _("Retry") if error else _("Resume"), "response": Gtk.ResponseType.OK})
 
-        prompt = error or warning or _("Resume after power loss?")
+        prompt = warning or error or _("Resume after power loss?")
+        if warning and error and error != warning:
+            prompt += "\n" + error
         text = "\n".join(filter(None, (prompt, filename, self.recovery_detail)))
         self._recovery_panel().show_prompt(text, buttons, filename)
 
@@ -832,7 +855,9 @@ class KlipperScreen(Gtk.Window):
                 or self.printer.get_stat("virtual_sdcard", "update_locked")):
             self.show_popup_message(_("Printer busy"))
             return
-        if not self.read_poweroff() or self.poweroff_filename != filename:
+        previous_byte = self.poweroff_byte
+        if (not self.read_poweroff() or self.poweroff_filename != filename
+                or (previous_byte is not None and self.poweroff_byte != previous_byte)):
             self.state_ready(wait=False)
             return
         if response_id == Gtk.ResponseType.CANCEL:
@@ -869,7 +894,7 @@ class KlipperScreen(Gtk.Window):
             self._recovery_menu()
 
     @staticmethod
-    def _recovery_message(error):
+    def _recovery_error_text(error):
         message = error.get("message") if isinstance(error, dict) else error
         if isinstance(message, str) and message.lstrip().startswith("{"):
             try:
@@ -880,6 +905,23 @@ class KlipperScreen(Gtk.Window):
                 pass
         if not isinstance(message, str) or not message:
             return _("Recovery failed")
+        return message[3:] if message.startswith("!! ") else message
+
+    @classmethod
+    def _recovery_message(cls, error):
+        message = cls._recovery_error_text(error)
+        if message.startswith(RECOVERY_Z_UNCERTAIN):
+            return _("Previous recovery interrupted. Z height is unknown. "
+                     "Resume disabled to avoid lifting Z twice. Checkpoint retained.")
+        if message.startswith(RECOVERY_Z_MOVED):
+            heights = re.fullmatch(
+                r" \(current=(?P<current>[+-]?\d+(?:\.\d+)?) saved=(?P<saved>[+-]?\d+(?:\.\d+)?)\)",
+                message[len(RECOVERY_Z_MOVED):].rstrip()
+            )
+            if heights:
+                return _("Reported Z %(current)s mm differs from saved Z %(saved)s mm. "
+                         "Recovery paused to avoid lifting Z twice.") % heights.groupdict()
+            return _("Reported Z differs from saved Z. Recovery paused to avoid lifting Z twice.")
         if message.startswith(("Recovery transform changed", "Recovery XYZ mismatch",
                                "Unsupported recovery mesh transform", "Invalid recovery mesh offsets")):
             return _("Recovery stopped. Check bed mesh and Z offset before retrying.")
@@ -891,10 +933,13 @@ class KlipperScreen(Gtk.Window):
         self.recovery_pending = self.recovery_requested = False
         if "error" in response:
             logging.error("Power recovery failed: %s", response["error"])
-            message = self._recovery_message(response["error"])
+            raw = self._recovery_error_text(response["error"])
+            message = self._recovery_message(raw)
             if self.printer.state != "ready":
                 return
             if self.read_poweroff():
+                if raw.startswith(RECOVERY_Z_UNCERTAIN):
+                    self.checkpoint_z_uncertain = True
                 self.poweroff_warning(self.poweroff_filename, message)
             else:
                 self._recovery_menu()
@@ -907,6 +952,10 @@ class KlipperScreen(Gtk.Window):
         if self.recovery_pending or self.printer.get_stat("virtual_sdcard", "recovering"):
             self.read_poweroff()
             self._show_recovery()
+        elif wait and (self.printer.get_stat("virtual_sdcard", "is_active")
+                       or self.printer.get_stat("print_stats", "state") in ("printing", "paused")):
+            # The SD card can become active before print_stats changes to printing.
+            return
         elif self.read_poweroff() and "job_status" not in self._cur_panels:
             self.poweroff_warning(self.poweroff_filename)
         else:
@@ -1113,6 +1162,9 @@ class KlipperScreen(Gtk.Window):
                 # Reconnected mid-recovery: no local RPC callback on failure.
                 self.recovery_pending = False
                 self.state_ready()
+            elif (sd.get("recovery_z_uncertain") and not self.recovery_pending and not self.checkpoint_z_uncertain
+                  and self._cur_panels[-1:] == ["power_recovery"] and self.printer.state == "ready"):
+                self.state_ready()
             if self.check_filament_time is None:
                 self.check_filament_time = GLib.timeout_add_seconds(3, self.charge_filament)
             if ('manual_probe' in data and data['manual_probe']['is_active']
@@ -1136,6 +1188,14 @@ class KlipperScreen(Gtk.Window):
             if not (data.startswith("B:") or data.startswith("T:")):
                 if data.startswith("echo: "):
                     self.show_popup_message(data[6:], 1)
+                elif data.startswith(("!! " + RECOVERY_Z_MOVED, "!! " + RECOVERY_Z_UNCERTAIN)):
+                    # The command reply and the G-code notification may arrive in either order.
+                    message = self._recovery_message(data[3:])
+                    on_recovery = self._cur_panels[-1:] == ["power_recovery"]
+                    panel = self.panels.get("power_recovery") if on_recovery else None
+                    inline = panel and panel.prompt and message in panel.prompt[0].splitlines()
+                    if not (inline or (on_recovery and self.recovery_requested)):
+                        self.show_popup_message(message, 3)
                 elif data.startswith("!! "):
                     self.show_popup_message(data[3:], 3)
                 elif "unknown" in data.lower() and \

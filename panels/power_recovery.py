@@ -43,10 +43,15 @@ class PowerRecoveryPanel(ScreenPanel):
         for index, item in enumerate(buttons):
             button = self._gtk.Button(None, item["name"], f"color{index + 1}")
             button.set_size_request(-1, int(self._gtk.content_height / 5))
-            button.connect("clicked", self._screen.power_ks, item["response"], filename)
+            button.connect("clicked", self._prompt_action, item["response"], self.prompt)
             self.actions.pack_start(button, True, True, 0)
             button.show_all()
         self.actions.show()
+
+    def _prompt_action(self, widget, response_id, prompt):
+        # Ignore queued touches from a previous prompt after a status change.
+        if self.prompt is prompt:
+            self._screen.power_ks(widget, response_id, prompt[2])
 
     def start_progress(self):
         if self.timer is not None:
@@ -59,6 +64,7 @@ class PowerRecoveryPanel(ScreenPanel):
             self.timer = GLib.timeout_add_seconds(1, self.refresh)
 
     def deactivate(self):
+        self.prompt = None
         self.stop_progress()
         self._screen.set_recovery_awake(False)
 
@@ -84,8 +90,8 @@ class PowerRecoveryPanel(ScreenPanel):
         # Only fill in missing updates. Do not replace newer websocket data.
         if status and self.last_update == self.queried_at:
             self.last_update = time.monotonic()
-            self._printer.process_update(status)
-            self.refresh()
+            # A missed update may also have ended recovery or started the job.
+            self._screen._websocket_callback("notify_status_update", status)
 
     def refresh(self):
         sd = self._printer.get_stat("virtual_sdcard")
@@ -107,7 +113,10 @@ class PowerRecoveryPanel(ScreenPanel):
             self.stage = title
         now = time.monotonic()
         if now - self.last_update >= 3 and self.query_token is None:
-            objects = {"virtual_sdcard": ["recovering", "recovery_stage"]}
+            objects = {"virtual_sdcard": None, "print_stats": ["state", "filename", "info"]}
+            if self._printer.get_stat("motion_report"):
+                objects["motion_report"] = ["live_position"]
+                objects["toolhead"] = ["homed_axes"]
             for name in ("extruder", "extruder1", "heater_bed"):
                 if self._printer.config_section_exists(name):
                     objects[name] = ["temperature", "target"]
@@ -118,6 +127,12 @@ class PowerRecoveryPanel(ScreenPanel):
                 self.query_token = None
         elapsed = int(now - self.started)
         lines = [f"{title}    {elapsed // 60:02d}:{elapsed % 60:02d}", self._screen.recovery_detail]
+        # Klipper reports a commanded position, not a physical Z measurement.
+        position = self._printer.get_stat("motion_report", "live_position")
+        homed = self._printer.get_stat("toolhead", "homed_axes")
+        if ("z" in (homed or "") and isinstance(position, (list, tuple))
+                and len(position) >= 3 and isinstance(position[2], (int, float))):
+            lines.append(f"{_('Reported Z')}  {position[2]:.3f} mm")
         message = "\n".join(filter(None, lines + temperatures))
         if message != self.labels["progress"].get_text():
             self.labels["progress"].set_text(message)

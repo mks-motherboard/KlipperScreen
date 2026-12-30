@@ -150,6 +150,172 @@ class TestProduction(unittest.TestCase):
         self.assertNotIn("WebRequestError", text)
         self.assertEqual(self.screen._recovery_message({"message": "Homing failed"}), "Homing failed")
 
+    def test_recovery_z_mismatch_messages(self):
+        raw = "Recovery XYZ mismatch: Z already moved"
+        heights = raw + " (current=6.755 saved=4.755)"
+        message = self.screen._recovery_message
+        self.assertIn("Reported Z differs from saved Z", message(raw))
+        self.assertIn("Reported Z 6.755 mm", message({"message": heights}))
+        self.assertIn("Check bed mesh", message("Recovery XYZ mismatch: check bed mesh and offsets"))
+        zh = gettext.translation("KlipperScreen", localedir=ROOT / "ks_includes/locales", languages=["zh_CN"])
+        with patch("builtins._", zh.gettext):
+            self.assertIn("避免重复抬升", message(raw))
+            reply = {"message": str({"error": "WebRequestError", "message": heights})}
+            localized = message(reply)
+            for fragment in ("6.755 mm", "4.755 mm", "续打已暂停"):
+                self.assertIn(fragment, localized)
+            self.assertNotIn("网格", localized)
+            self.screen._cur_panels = ["main_panel"]
+            self.screen._websocket_callback("notify_gcode_response", "!! " + heights)
+            self.screen.show_popup_message.assert_called_once_with(localized, 3)
+
+    def test_recovery_z_popup_does_not_cover_prompt(self):
+        raw = "Recovery XYZ mismatch: Z already moved"
+        self.screen._cur_panels = ["power_recovery"]
+        panel = SimpleNamespace(prompt=None)
+        self.screen.panels = {"power_recovery": panel}
+        self.screen.recovery_requested = True
+        self.screen._websocket_callback("notify_gcode_response", "!! " + raw)
+        self.screen.recovery_requested = False
+        panel.prompt = (self.screen._recovery_message(raw) + "\npart.gcode", [], "part.gcode")
+        self.screen._websocket_callback("notify_gcode_response", "!! " + raw)
+        self.screen.show_popup_message.assert_not_called()
+        self.screen._websocket_callback("notify_gcode_response", "!! Homing failed")
+        self.screen.show_popup_message.assert_called_once_with("Homing failed", 3)
+
+    def _recovery_fixture(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        screen = self.screen
+        screen.path = Path(folder.name) / "PowerOffData.cfg"
+        screen.gtk.content_height = 400
+        screen.base_panel = Mock()
+        screen.check_filament_time = 1
+        screen._config = Mock()
+        Gtk.Box.return_value.get_children.return_value = []
+        screen._cur_panels = screen.subscriptions = ["power_recovery"]
+        panel = recovery_panel(screen, "")
+        screen.panels = {"power_recovery": panel}
+        state = {"version": 2, "filename": "part.gcode", "byte": 80, "current_layer": 18,
+                 "movement": {"last_position": [1, 2, 4.755], "base_position": [0, 0, .205]},
+                 "machine_xyz": [1, 2, 4.755]}
+
+        def save(**changes):
+            data = dict(state, **changes)
+            screen.path.write_text("[Variables]\nwas_interrupted=True\nfilename='part.gcode'\n"
+                                   f"byte=80\nresume_state={data!r}\n")
+        save()
+        return panel, save
+
+    def test_recovery_uncertain_on_boot_and_status_change(self):
+        panel, save = self._recovery_fixture()
+        screen = self.screen
+        screen.state_ready()
+        old = panel.prompt
+        self.assertIn("G-code Z 4.550 mm", old[0])
+        self.assertIn("Saved XYZ  1.000 / 2.000 / 4.755 mm", old[0])
+        self.assertIn("18 / ?", old[0])
+        screen._websocket_callback("notify_status_update", {"virtual_sdcard": {"recovery_z_uncertain": True}})
+        blocked = panel.prompt
+        self.assertEqual([item["name"] for item in blocked[1]], ["Later", "Discard"])
+        self.assertIn("Z height is unknown", blocked[0])
+        self.printer.data["virtual_sdcard"].pop("recovery_z_uncertain")
+        panel._prompt_action(None, Gtk.ResponseType.OK, old)
+        save(recovery_z_uncertain=True)
+        screen.state_ready()
+        self.assertEqual(panel.prompt, blocked)
+        screen.power_ks(None, Gtk.ResponseType.OK, "part.gcode")
+        self.assertTrue(screen.read_poweroff())
+        screen._ws.klippy.gcode_script.assert_not_called()
+
+    def test_recovery_uncertain_rpc_and_duplicate_tap(self):
+        panel, _save = self._recovery_fixture()
+        screen = self.screen
+        screen.state_ready()
+        old = panel.prompt
+        panel._prompt_action(None, Gtk.ResponseType.OK, old)
+        panel._prompt_action(None, Gtk.ResponseType.OK, old)
+        raw = "Recovery Z reference uncertain: previous direct lift"
+        reply = {"error": {"message": str({"error": "WebRequestError", "message": raw})}}
+        zh = gettext.translation("KlipperScreen", localedir=ROOT / "ks_includes/locales", languages=["zh_CN"])
+        with patch("builtins._", zh.gettext), self.assertLogs(level="ERROR"):
+            screen._recovery_result(reply, None, None)
+            screen._websocket_callback("notify_gcode_response", "!! " + raw)
+        self.assertIn("无法确认当前 Z 高度", panel.prompt[0])
+        self.assertIn("保留记录", panel.prompt[0])
+        self.assertEqual(len(panel.prompt[1]), 2)
+        panel._prompt_action(None, Gtk.ResponseType.OK, old)
+        screen._ws.klippy.gcode_script.assert_called_once()
+        screen.show_popup_message.assert_not_called()
+
+    def test_recovery_reconnect_during_lift_and_final_status(self):
+        panel, save = self._recovery_fixture()
+        save(recovery_z_uncertain=True)
+        self.printer.data.update({"motion_report": {"live_position": [0, 0, 6.755]},
+                                  "toolhead": {"homed_axes": "xy"}})
+        self.printer.data["virtual_sdcard"].update(recovering=True, recovery_stage="home")
+        self.screen.state_ready()
+        self.assertIsNone(panel.prompt)
+        label = panel.labels["progress"]
+        self.assertNotIn("Reported Z", label.set_text.call_args[0][0])
+        self.printer.data["toolhead"]["homed_axes"] = "xyz"
+        panel.last_update -= 4
+        panel.refresh()
+        self.assertIn("Reported Z  6.755 mm", label.set_text.call_args[0][0])
+        method, params, callback, token = self.screen._ws.send_method.call_args[0]
+        self.printer.data["webhooks"] = {"state": "ready"}
+        status = {"virtual_sdcard": {"recovering": False, "recovery_z_uncertain": True},
+                  "print_stats": {"state": "standby"}}
+        callback({"result": {"status": status}}, method, params, token)
+        self.assertIsNone(panel.timer)
+        self.assertIn("Z height is unknown", panel.prompt[0])
+        save()
+        update = self.screen._websocket_callback
+        update("notify_status_update", {"virtual_sdcard": {"recovering": True, "recovery_z_uncertain": False}})
+        update("notify_status_update", {"virtual_sdcard": {"recovering": False, "is_active": True}})
+        self.assertIsNone(panel.prompt)
+        self.assertIsNotNone(panel.timer)
+
+    def test_recovery_mismatched_checkpoint(self):
+        panel, save = self._recovery_fixture()
+        for mismatch in ({"filename": "other.gcode"}, {"byte": 81}, {"movement": {}}):
+            save(**mismatch)
+            self.screen.state_ready()
+            self.assertIn("checkpoint is incomplete", panel.prompt[0])
+            self.assertNotIn("18 /", panel.prompt[0])
+            self.assertEqual(len(panel.prompt[1]), 2)
+
+    def test_auto_requires_saved_machine_xyz(self):
+        panel, save = self._recovery_fixture()
+        for xyz in (None, [1, 2], [1, 2, 3, 4], (1, 2, 3), [1, 2, True], [1, 2, "4.755"]):
+            save(source="auto", machine_xyz=xyz)
+            self.screen.state_ready()
+            self.assertIn("checkpoint is incomplete", panel.prompt[0])
+            self.assertEqual(len(panel.prompt[1]), 2)
+            self.screen.power_ks(None, Gtk.ResponseType.OK, "part.gcode")
+        self.screen._ws.klippy.gcode_script.assert_not_called()
+        for valid in ({"source": "auto"}, {"source": "LOG_Z", "machine_xyz": None}, {"machine_xyz": None}):
+            save(**valid)
+            self.screen.state_ready()
+            self.assertIn("Resume after power loss?", panel.prompt[0])
+            self.assertEqual(len(panel.prompt[1]), 3)
+
+    def test_job_layers_are_not_inferred_from_lifted_z(self):
+        panel = self.panel(JobStatusPanel)
+        panel.state = "printing"
+        panel.fans = {}
+        panel.oheight = 24
+        panel.file_metadata = {"object_height": 24, "layer_height": .25, "layer_count": 96}
+        panel.labels = {k: Mock() for k in ("layer", "elapsed", "duration", "left", "time_left")}
+        panel.buttons = {k: Mock() for k in ("z", "elapsed", "left")}
+        panel.state_check = panel.update_message = panel.update_percent_complete = Mock()
+        for info, expected in (({"current_layer": 18, "total_layer": 97}, "18 / 97"),
+                               ({"current_layer": 18}, "18 / 96"), ({"current_layer": 0}, "? / 96"),
+                               ({"current_layer": 18, "total_layer": 12}, "? / 12"), ({}, "? / 96")):
+            self.printer.data["print_stats"]["info"] = info
+            panel.process_update("notify_status_update", {"gcode_move": {"gcode_position": [0, 0, 6.55]}})
+            panel.labels["layer"].set_label.assert_called_with(expected)
+
     def test_recovery_holds_dpms_once(self):
         screen = self.screen
         screen.use_dpms = True
@@ -194,7 +360,9 @@ class TestProduction(unittest.TestCase):
             self.printer.config = {"heater_bed": {}}
             recover = self.screen.power_ks
             recover(Mock(), Gtk.ResponseType.OK, filename)
-            self.screen.path.write_text(checkpoint + "resume_state={'version':2}\n")
+            state = {"version": 2, "byte": 80, "filename": filename,
+                     "movement": {"last_position": [1, 2, 4.755], "base_position": [0, 0, .205]}}
+            self.screen.path.write_text(checkpoint + f"resume_state={state!r}\n")
             self.printer.data["virtual_sdcard"].clear()
             recover(Mock(), Gtk.ResponseType.OK, filename)
             send = self.screen._ws.klippy.gcode_script
