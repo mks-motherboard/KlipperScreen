@@ -868,11 +868,30 @@ class KlipperScreen(Gtk.Window):
         else:
             self._recovery_menu()
 
+    @staticmethod
+    def _recovery_message(error):
+        message = error.get("message") if isinstance(error, dict) else error
+        if isinstance(message, str) and message.lstrip().startswith("{"):
+            try:
+                nested = ast.literal_eval(message)
+                if isinstance(nested, dict):
+                    message = nested.get("message", message)
+            except (ValueError, SyntaxError):
+                pass
+        if not isinstance(message, str) or not message:
+            return _("Recovery failed")
+        if message.startswith(("Recovery transform changed", "Recovery XYZ mismatch",
+                               "Unsupported recovery mesh transform", "Invalid recovery mesh offsets")):
+            return _("Recovery stopped. Check bed mesh and Z offset before retrying.")
+        if message.startswith(("Recovery bed mesh profile missing", "Recovery bed mesh profile changed")):
+            return _("Restore the original bed mesh before resuming.")
+        return message
+
     def _recovery_result(self, response, method, params):
         self.recovery_pending = self.recovery_requested = False
         if "error" in response:
-            message = response["error"].get("message", _("Recovery failed"))
-            logging.error("Power recovery failed: %s", message)
+            logging.error("Power recovery failed: %s", response["error"])
+            message = self._recovery_message(response["error"])
             if self.printer.state != "ready":
                 return
             if self.read_poweroff():

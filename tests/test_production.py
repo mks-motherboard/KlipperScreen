@@ -142,6 +142,14 @@ class TestProduction(unittest.TestCase):
         panel.start_calibration(None, "probe_zmax")
         self.assertTrue(send.call_args[0][0].startswith("MKS_CHECK_CALIBRATION\nG28\n"))
 
+    def test_wrapped_recovery_error(self):
+        error = {"message": str({"error": "WebRequestError", "message":
+                 "Recovery transform changed: check bed mesh and offsets"})}
+        text = self.screen._recovery_message(error)
+        self.assertIn("Check bed mesh", text)
+        self.assertNotIn("WebRequestError", text)
+        self.assertEqual(self.screen._recovery_message({"message": "Homing failed"}), "Homing failed")
+
     def test_recovery_holds_dpms_once(self):
         screen = self.screen
         screen.use_dpms = True
