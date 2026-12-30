@@ -1065,3 +1065,18 @@ msgstr "保存的 XYZ"
 
 msgid "Reported Z"
 msgstr "当前 Z"
+
+msgid "Preheating nozzle to release the print"
+msgstr "正在预热喷头，准备脱离模型"
+
+msgid "Moving Z toward Z MAX"
+msgstr "Z 轴正在向 Z MAX 方向移动"
+
+msgid "Preheating to print temperature"
+msgstr "正在恢复打印温度"
+
+msgid "Nozzle too cold to lift Z. Check the saved target and the current nozzle temperature."
+msgstr "喷头温度不足，未抬升 Z 轴。请检查保存的目标温度和喷头实际温度。"
+
+msgid "Invalid nozzle preheat temperature. Check the recovery settings."
+msgstr "喷头预热温度无效，请检查断电续打设置。"

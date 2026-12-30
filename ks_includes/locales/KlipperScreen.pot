@@ -848,3 +848,18 @@ msgstr ""
 
 msgid "Reported Z"
 msgstr ""
+
+msgid "Preheating nozzle to release the print"
+msgstr ""
+
+msgid "Moving Z toward Z MAX"
+msgstr ""
+
+msgid "Preheating to print temperature"
+msgstr ""
+
+msgid "Nozzle too cold to lift Z. Check the saved target and the current nozzle temperature."
+msgstr ""
+
+msgid "Invalid nozzle preheat temperature. Check the recovery settings."
+msgstr ""
