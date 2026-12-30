@@ -37,6 +37,8 @@ logging.getLogger("urllib3").setLevel(logging.WARNING)
 
 RECOVERY_Z_MOVED = "Recovery XYZ mismatch: Z already moved"
 RECOVERY_Z_UNCERTAIN = "Recovery Z reference uncertain: previous direct lift"
+RECOVERY_NOZZLE_COLD = "Recovery nozzle temperature below minimum"
+RECOVERY_NOZZLE_INVALID = "Invalid recovery nozzle temperature"
 
 PRINTER_BASE_STATUS_OBJECTS = [
     'bed_mesh',
@@ -910,6 +912,10 @@ class KlipperScreen(Gtk.Window):
     @classmethod
     def _recovery_message(cls, error):
         message = cls._recovery_error_text(error)
+        if message.startswith(RECOVERY_NOZZLE_COLD):
+            return _("Nozzle too cold to lift Z. Check the saved target and the current nozzle temperature.")
+        if message.startswith(RECOVERY_NOZZLE_INVALID):
+            return _("Invalid nozzle preheat temperature. Check the recovery settings.")
         if message.startswith(RECOVERY_Z_UNCERTAIN):
             return _("Previous recovery interrupted. Z height is unknown. "
                      "Resume disabled to avoid lifting Z twice. Checkpoint retained.")
@@ -997,6 +1003,11 @@ class KlipperScreen(Gtk.Window):
         self._ws.klippy.gcode_script(f"SET_NOZZLE_SIZE S={args[0]}")
 
     def charge_filament(self):
+        if self.recovery_pending or self.printer.get_stat("virtual_sdcard", "recovering"):
+            # A stale backup-tool wait must not send M104/RESUME when the
+            # recovery routine warms a nozzle to release the print.
+            self.check_filament_cnt = 0
+            return True
         # 获取温度状态
         T0_target = self.printer.get_dev_stat("extruder", "target")
         T1_target = self.printer.get_dev_stat("extruder1", "target") if self.printer.config_section_exists("extruder1") else 0
@@ -1188,7 +1199,8 @@ class KlipperScreen(Gtk.Window):
             if not (data.startswith("B:") or data.startswith("T:")):
                 if data.startswith("echo: "):
                     self.show_popup_message(data[6:], 1)
-                elif data.startswith(("!! " + RECOVERY_Z_MOVED, "!! " + RECOVERY_Z_UNCERTAIN)):
+                elif data.startswith("!! ") and data[3:].startswith((
+                        RECOVERY_Z_MOVED, RECOVERY_Z_UNCERTAIN, RECOVERY_NOZZLE_COLD, RECOVERY_NOZZLE_INVALID)):
                     # The command reply and the G-code notification may arrive in either order.
                     message = self._recovery_message(data[3:])
                     on_recovery = self._cur_panels[-1:] == ["power_recovery"]
