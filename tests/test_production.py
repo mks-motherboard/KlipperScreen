@@ -23,6 +23,7 @@ with patch.dict(sys.modules, stubs), patch.object(sys, "path", [str(ROOT)] + sys
     from ks_includes.printer import Printer
     from panels.base_panel import BasePanel
     from panels.print import PrintPanel
+    from panels.power_recovery import create_panel as recovery_panel
     from panels.job_status import JobStatusPanel
     from panels.system import SystemPanel
     from panels.zcalibrate import ZCalibratePanel
@@ -141,15 +142,48 @@ class TestProduction(unittest.TestCase):
         panel.start_calibration(None, "probe_zmax")
         self.assertTrue(send.call_args[0][0].startswith("MKS_CHECK_CALIBRATION\nG28\n"))
 
+    def test_recovery_holds_dpms_once(self):
+        screen = self.screen
+        screen.use_dpms = True
+        screen.blanking_time = 90
+        with patch.dict(screen.check_dpms_state.__globals__, {"functions": Mock(dpms_loaded=True)}) as env, \
+                patch("os.system") as system:
+            functions = env["functions"]
+            functions.get_DPMS_state.return_value = functions.DPMS_State.On
+            screen.set_recovery_awake(True)
+            functions.get_DPMS_state.return_value = functions.DPMS_State.Suspend
+            for _ in range(5):
+                self.assertTrue(screen.check_dpms_state())
+                screen.set_recovery_awake(True)
+                self.assertFalse(screen.show_screensaver())
+            system.assert_called_once_with("xset -display :0 dpms 0 0 0")
+            screen.set_recovery_awake(False)
+            screen.set_recovery_awake(False)
+            self.assertEqual(system.call_count, 2)
+            system.assert_called_with("xset -display :0 dpms 0 90 0")
+
     def test_recovery_requires_protocol_and_checkpoint(self):
         with tempfile.TemporaryDirectory() as folder:
             self.screen.path = Path(folder) / "PowerOffData.cfg"
             filename = "part 50%.gcode"
             checkpoint = f"[Variables]\nwas_interrupted=True\nfilename={filename!r}\nbyte=80\n"
             self.screen.path.write_text(checkpoint)
-            self.screen.poweroff_warning = Mock()
+            self.screen.poweroff_warning = Mock(wraps=self.screen.poweroff_warning)
+            self.screen.use_dpms = False
+            self.screen.blanking_time = 60
+            self.screen.gtk.content_height = 400
+            Gtk.Box.return_value.get_children.return_value = []
             self.screen._cur_panels = ["splash_screen"]
             self.screen.panels = {"splash_screen": Mock(labels={"text": Mock()})}
+            self.screen.load_panel = {"power_recovery": recovery_panel}
+            self.screen.dialogs = []
+            self.screen.subscriptions = []
+            self.screen._config = Mock()
+            self.screen.show_all = Mock()
+            self.screen.base_panel = Mock()
+            self.screen.base_panel.content.get_children.return_value = []
+            self.screen.check_filament_time = 1
+            self.printer.config = {"heater_bed": {}}
             recover = self.screen.power_ks
             recover(Mock(), Gtk.ResponseType.OK, filename)
             self.screen.path.write_text(checkpoint + "resume_state={'version':2}\n")
@@ -158,22 +192,89 @@ class TestProduction(unittest.TestCase):
             send = self.screen._ws.klippy.gcode_script
             send.assert_not_called()
             self.printer.data["virtual_sdcard"]["recovery_version"] = 2
+            self.screen.state_ready()
+            self.screen.state_ready()
+            self.screen.gtk.Dialog.assert_not_called()
+            self.assertTrue(self.screen.recovery_awake)
+            self.assertFalse(self.screen.show_screensaver())
+            self.assertIsNone(self.screen.screensaver_timeout)
+            self.assertIsNone(self.screen.panels["power_recovery"].timer)
             recover(Mock(), Gtk.ResponseType.OK, filename)
             send.assert_called_once_with("SDCARD_RECOVER_FILE FILEHEX=" + filename.encode().hex(),
                                          self.screen._recovery_result)
             self.assertTrue(self.screen.recovery_pending)
-            self.printer.data["virtual_sdcard"]["recovery_stage"] = "heat"
-            self.printer.data["heater_bed"] = {"temperature": 42.3, "target": 60}
+            self.assertEqual(self.screen._cur_panels, ["power_recovery"])
+            panel = self.screen.panels["power_recovery"]
+            self.screen.base_panel.add_content.assert_called_once_with(panel)
+            self.screen._websocket_callback("notify_status_update", {
+                "virtual_sdcard": {"recovering": True, "recovery_stage": "heat"},
+                "heater_bed": {"temperature": 42.3, "target": 60}})
             self.screen.recovery_detail = self.screen._checkpoint_detail({
                 "movement": {"last_position": [1, 2, 1.3], "base_position": [0, 0, .1]},
-                "current_layer": 6, "total_layer": 50})
-            self.screen._show_recovery()
-            label = self.screen.panels["splash_screen"].labels["text"]
+                "machine_xyz": [1., 2., 1.3], "current_layer": 6, "total_layer": 50})
+            timer = stubs["gi.repository"].GLib.timeout_add_seconds
+            timer.assert_called_with(1, panel.refresh)
+            tick = timer.call_args[0][1]
+            self.assertTrue(tick())
+            label = panel.labels["progress"]
             text = label.set_text.call_args[0][0]
-            for value in ("Preheating", "42.3 / 60", "1.200 mm", "6 / 50"):
+            for value in ("Preheating", "42.3 / 60", "1.200 mm", "1.300 mm", "6 / 50"):
                 self.assertIn(value, text)
+            self.screen._websocket_callback("notify_status_update", {"heater_bed": {"temperature": 49.2}})
+            self.assertIn("49.2 / 60", label.set_text.call_args[0][0])
+            self.screen._websocket_callback("notify_status_update", {
+                "virtual_sdcard": {"recovery_stage": "home"}})
+            self.assertIn("Homing axes", label.set_text.call_args[0][0])
+            panel.last_update -= 4
+            tick()
+            method, params, callback, token = self.screen._ws.send_method.call_args[0]
+            self.assertEqual(method, "printer.objects.query")
+            callback({"result": {"status": {"heater_bed": {"temperature": 55.2}}}}, method, params, token)
+            self.assertIn("55.2 / 60", label.set_text.call_args[0][0])
+            panel.last_update -= 4
+            tick()
+            method, params, callback, token = self.screen._ws.send_method.call_args[0]
+            self.screen._websocket_callback("notify_status_update", {
+                "heater_bed": {"temperature": 58.1},
+                "virtual_sdcard": {"recovery_stage": "position"}})
+            callback({"result": {"status": {"heater_bed": {"temperature": 56.2}}}}, method, params, token)
+            self.assertIn("58.1 / 60", label.set_text.call_args[0][0])
+            self.assertIn("Returning to print position", label.set_text.call_args[0][0])
             self.screen._recovery_result({}, None, None)
+            self.screen._remove_all_panels()
+            self.assertIsNone(panel.timer)
             self.assertFalse(self.screen.recovery_pending)
+            self.assertFalse(self.screen.recovery_awake)
+            timer.assert_called_with(60, self.screen.show_screensaver)
+
+            # Reconnect during heating without a pending local request.
+            self.screen.state_ready()
+            self.assertEqual(self.screen._cur_panels, ["power_recovery"])
+            self.assertFalse(self.screen.recovery_requested)
+            self.screen._recovery_menu = Mock(side_effect=self.screen._remove_all_panels)
+            self.screen._websocket_callback("notify_status_update", {"virtual_sdcard": {"recovering": False}})
+            self.assertIsNone(panel.timer)
+            self.screen.poweroff_warning.assert_called_with(filename)
+            recover(Mock(), Gtk.ResponseType.OK, filename)
+            self.assertIsNotNone(panel.timer)
+            with self.assertLogs(level="ERROR"):
+                self.screen._recovery_result({"error": {"message": "Homing failed"}}, None, None)
+            self.assertIsNone(panel.timer)
+            self.screen.poweroff_warning.assert_called_with(filename, "Homing failed")
+            recover(Mock(), Gtk.ResponseType.CLOSE, filename)
+            self.assertFalse(self.screen.recovery_awake)
+            self.assertTrue(self.screen.read_poweroff())
+            self.screen.state_ready()
+            send.reset_mock()
+            recover(Mock(), Gtk.ResponseType.CANCEL, filename)
+            recover(Mock(), Gtk.ResponseType.CANCEL, filename)
+            recover(Mock(), Gtk.ResponseType.OK, filename)
+            send.assert_called_once_with("SAVE_VARIABLE VARIABLE=was_interrupted VALUE=False",
+                                         self.screen._discard_result)
+            self.screen.path.write_text("[Variables]\nwas_interrupted=False\n")
+            self.screen._discard_result({}, None, None)
+            self.assertFalse(self.screen.recovery_awake)
+            self.assertFalse(self.screen.discard_pending)
 
     def test_directory_and_replaced_preview(self):
         ws = self.screen._ws = KlippyWebsocket(self.screen, {}, "localhost", 7125)

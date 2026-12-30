@@ -698,7 +698,7 @@ class KlipperScreen(Gtk.Window):
         return False
 
     def websocket_disconnected(self, msg):
-        self.recovery_pending = False
+        self.recovery_pending = self.recovery_requested = False
         self.base_panel.dismiss_update_dialog()
         self.printer_initializing(msg, remove=True)
         self.printer.state = "disconnected"
@@ -710,7 +710,7 @@ class KlipperScreen(Gtk.Window):
         self.connect_printer(self.connecting_to_printer)
 
     def state_disconnected(self):
-        self.recovery_pending = False
+        self.recovery_pending = self.recovery_requested = False
         logging.debug("### Going to disconnected")
         self.close_screensaver()
         self.initialized = False
@@ -718,7 +718,7 @@ class KlipperScreen(Gtk.Window):
         self._init_printer(_("Klipper has disconnected"), remove=True)
 
     def state_error(self):
-        self.recovery_pending = False
+        self.recovery_pending = self.recovery_requested = False
         self.close_screensaver()
         msg = _("Klipper has encountered an error.") + "\n"
         state = self.printer.get_stat("webhooks", "state_message")
@@ -729,7 +729,7 @@ class KlipperScreen(Gtk.Window):
         self.printer_initializing(msg + "\n" + state, remove=True)
 
     def state_printing(self):
-        self.recovery_pending = False
+        self.recovery_pending = self.recovery_requested = False
         if self.printer.config_section_exists("extruder1"):
             self.print_temp_mark = True
         if self.filament_none:
@@ -750,6 +750,8 @@ class KlipperScreen(Gtk.Window):
             self.show_panel('job_status', "job_status", _("Printing"), 2)
 
     recovery_pending = False
+    recovery_requested = False
+    discard_pending = False
     recovery_detail = ""
 
     def _checkpoint_detail(self, state):
@@ -846,33 +848,44 @@ class KlipperScreen(Gtk.Window):
         if not self._ws.klippy.gcode_script(command, callback):
             self.poweroff_warning(filename, _("Not connected"))
         elif response_id == Gtk.ResponseType.OK:
+            self.recovery_requested = True
             self._show_recovery()
+        else:
+            self.discard_pending = True
+            self.panels["power_recovery"].actions.set_sensitive(False)
 
     def _recovery_menu(self):
         self.show_panel('main_panel', "main_menu", None, 2, items=self._config.get_menu_items("__main"))
         self.base_panel_show_all()
 
     def _discard_result(self, response, method, params):
+        if not self.discard_pending:
+            return
+        self.discard_pending = False
+        self.panels["power_recovery"].actions.set_sensitive(True)
         if "error" in response or self.read_poweroff():
             self.poweroff_warning(self.poweroff_filename, _("Failed to discard the checkpoint."))
         else:
             self._recovery_menu()
 
     def _recovery_result(self, response, method, params):
-        self.recovery_pending = False
+        self.recovery_pending = self.recovery_requested = False
         if "error" in response:
             message = response["error"].get("message", _("Recovery failed"))
             logging.error("Power recovery failed: %s", message)
+            if self.printer.state != "ready":
+                return
             if self.read_poweroff():
                 self.poweroff_warning(self.poweroff_filename, message)
             else:
+                self._recovery_menu()
                 self.show_popup_message(message)
 
     def state_ready(self, wait=True):
         # Do not return to main menu if completing a job, timeouts/user input will return
         if "job_status" in self._cur_panels and wait:
             return
-        if self.printer.get_stat("virtual_sdcard", "recovering"):
+        if self.recovery_pending or self.printer.get_stat("virtual_sdcard", "recovering"):
             self.read_poweroff()
             self._show_recovery()
         elif self.read_poweroff() and "job_status" not in self._cur_panels:
@@ -882,10 +895,11 @@ class KlipperScreen(Gtk.Window):
             self.base_panel_show_all()
 
     def state_startup(self):
-        self.printer_initializing(_("Klipper is attempting to start"))
+        self.recovery_pending = self.recovery_requested = False
+        self.printer_initializing(_("Klipper is attempting to start"), remove="power_recovery" in self._cur_panels)
 
     def state_shutdown(self):
-        self.recovery_pending = False
+        self.recovery_pending = self.recovery_requested = False
         self.close_screensaver()
         msg = self.printer.get_stat("webhooks", "state_message")
         msg = msg if "ready" not in msg else ""
@@ -1071,8 +1085,15 @@ class KlipperScreen(Gtk.Window):
             self._cleanup_filament_timer()
         elif action == "notify_status_update" and self.printer.state != "shutdown":
             self.printer.process_update(data)
-            if self.recovery_pending and "splash_screen" in self._cur_panels:
+            sd = data.get("virtual_sdcard", {})
+            if sd.get("recovering") and not self.recovery_pending and self.printer.state == "ready":
+                self.read_poweroff()
                 self._show_recovery()
+            elif (sd.get("recovering") is False and self.recovery_pending
+                  and not self.recovery_requested and self.printer.state == "ready"):
+                # Reconnected mid-recovery: no local RPC callback on failure.
+                self.recovery_pending = False
+                self.state_ready()
             if self.check_filament_time is None:
                 self.check_filament_time = GLib.timeout_add_seconds(3, self.charge_filament)
             if ('manual_probe' in data and data['manual_probe']['is_active']
