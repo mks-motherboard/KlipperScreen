@@ -29,7 +29,6 @@ class JobStatusPanel(ScreenPanel):
         self.y_offset = self.y_offsetbak = float(self._printer.data["gcode_move"]["offset_position"][1])
         self.z_offset = self.z_offsetbak = float(self._printer.data["gcode_move"]["offset_position"][2])
         self.req_speed = 0
-        self.f_layer_h = self.layer_h = 1
         self.oheight = 0
         self.current_extruder = None
         self.fila_section = 0
@@ -49,7 +48,7 @@ class JobStatusPanel(ScreenPanel):
 
         data = ['pos_x', 'pos_y', 'pos_z', 'time_left', 'duration', 'slicer_time', 'file_time',
                 'filament_time', 'est_time', 'speed_factor', 'req_speed', 'max_accel', 'extrude_factor', 'zoffset',
-                'zoffset', 'filament_used', 'filament_total', 'advance', 'layer', 'total_layers', 'height',
+                'zoffset', 'filament_used', 'filament_total', 'advance', 'layer', 'height',
                 'flowrate']
 
         for item in data:
@@ -678,13 +677,7 @@ class JobStatusPanel(ScreenPanel):
             self.update_filename()
         else:
             self.update_percent_complete()
-        if 'info' in ps and 'total_layer' in ps['info'] and ps['info']['total_layer'] is not None:
-            self.labels['total_layers'].set_label(f"{ps['info']['total_layer']}")
-        if 'info' in ps and 'current_layer' in ps['info'] and ps['info']['current_layer'] is not None:
-            self.labels['layer'].set_label(f"{ps['info']['current_layer']} / {self.labels['total_layers'].get_text()}")
-        elif "layer_height" in self.file_metadata and "object_height" in self.file_metadata:
-            self.labels['layer'].set_label(
-                f"{1 + round((self.pos_z - self.f_layer_h) / self.layer_h)} / {self.labels['total_layers'].get_text()}")
+        self.labels['layer'].set_label(self.format_layers(ps.get('info'), self.file_metadata))
 
         if 'print_duration' in ps:
             if 'filament_used' in ps:
@@ -917,13 +910,6 @@ class JobStatusPanel(ScreenPanel):
             if "object_height" in self.file_metadata:
                 self.oheight = float(self.file_metadata['object_height'])
                 self.labels['height'].set_label(f"{self.oheight} {self.mm}")
-                if "layer_height" in self.file_metadata:
-                    self.layer_h = float(self.file_metadata['layer_height'])
-                    if "first_layer_height" in self.file_metadata:
-                        self.f_layer_h = float(self.file_metadata['first_layer_height'])
-                    else:
-                        self.f_layer_h = self.layer_h
-                    self.labels['total_layers'].set_label(f"{((self.oheight - self.f_layer_h) / self.layer_h) + 1:.0f}")
             if "filament_total" in self.file_metadata:
                 self.labels['filament_total'].set_label(f"{float(self.file_metadata['filament_total']) / 1000:.1f} m")
         else:

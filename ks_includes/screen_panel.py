@@ -121,6 +121,22 @@ class ScreenPanel:
             callback(switch.get_active())
 
     @staticmethod
+    def format_layers(info, metadata=None):
+        # Travel lifts and variable layer heights make live Z unsuitable for counting layers.
+        info = info or {}
+        current = info.get('current_layer')
+        total = info.get('total_layer')
+        if type(current) is not int or current <= 0:
+            current = None
+        if type(total) is not int or total <= 0:
+            total = (metadata or {}).get('layer_count')
+            if type(total) is not int or total < (current or 1):
+                total = None
+        elif current and current > total:
+            current = None
+        return f"{current or '?'} / {total or '?'}"
+
+    @staticmethod
     def format_time(seconds):
         if seconds is None or seconds <= 0:
             return "-"
