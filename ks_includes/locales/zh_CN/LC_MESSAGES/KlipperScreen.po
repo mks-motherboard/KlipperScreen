@@ -1049,3 +1049,19 @@ msgstr "续打已停止，请先核对热床网格、Z 偏移和实际高度。"
 
 msgid "Restore the original bed mesh before resuming."
 msgstr "原热床网格缺失或已改变，请先恢复打印时的网格。"
+
+#, python-format
+msgid "Reported Z %(current)s mm differs from saved Z %(saved)s mm. Recovery paused to avoid lifting Z twice."
+msgstr "当前报告的 Z 高度为 %(current)s mm，与记录的 %(saved)s mm 不符。为避免重复抬升，续打已暂停。"
+
+msgid "Reported Z differs from saved Z. Recovery paused to avoid lifting Z twice."
+msgstr "当前报告的 Z 高度与续打记录不符。为避免重复抬升，续打已暂停。"
+
+msgid "Previous recovery interrupted. Z height is unknown. Resume disabled to avoid lifting Z twice. Checkpoint retained."
+msgstr "上次续打中断，无法确认当前 Z 高度。为避免重复抬升，已禁用续打并保留记录。"
+
+msgid "Saved XYZ"
+msgstr "保存的 XYZ"
+
+msgid "Reported Z"
+msgstr "当前 Z"

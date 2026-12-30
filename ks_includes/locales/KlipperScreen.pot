@@ -832,3 +832,19 @@ msgstr ""
 
 msgid "No release tag"
 msgstr ""
+
+#, python-format
+msgid "Reported Z %(current)s mm differs from saved Z %(saved)s mm. Recovery paused to avoid lifting Z twice."
+msgstr ""
+
+msgid "Reported Z differs from saved Z. Recovery paused to avoid lifting Z twice."
+msgstr ""
+
+msgid "Previous recovery interrupted. Z height is unknown. Resume disabled to avoid lifting Z twice. Checkpoint retained."
+msgstr ""
+
+msgid "Saved XYZ"
+msgstr ""
+
+msgid "Reported Z"
+msgstr ""
