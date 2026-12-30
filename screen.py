@@ -92,6 +92,9 @@ class KlipperScreen(Gtk.Window):
     updating = False
     _ws = None
     screensaver_timeout = None
+    recovery_awake = False
+    recovery_dpms = False
+    dpms_timer = None
     reinit_count = 0
     max_retries = 4
     initialized = initializing = False
@@ -548,17 +551,37 @@ class KlipperScreen(Gtk.Window):
         if panel_name not in self.subscriptions:
             self.subscriptions.append(panel_name)
 
+    def set_recovery_awake(self, active):
+        if active == self.recovery_awake:
+            return
+        self.recovery_awake = active
+        if active:
+            self.close_screensaver()
+            self.reset_screensaver_timeout()
+            self.recovery_dpms = (self.use_dpms and functions.dpms_loaded is True
+                                  and self.blanking_time > 0)
+            if self.recovery_dpms:
+                os.system("xset -display :0 dpms 0 0 0")
+                if functions.get_DPMS_state() not in (functions.DPMS_State.On, functions.DPMS_State.Fail):
+                    self.wake_screen()
+        else:
+            self.discard_pending = False
+            if self.recovery_dpms:
+                os.system(f"xset -display :0 dpms 0 {self.blanking_time} 0")
+                self.recovery_dpms = False
+            self.reset_screensaver_timeout()
+
     def reset_screensaver_timeout(self, *args):
         if self.screensaver_timeout is not None:
             GLib.source_remove(self.screensaver_timeout)
             self.screensaver_timeout = None
-        if not self.use_dpms:
+        if not self.recovery_awake and not self.use_dpms and self.blanking_time > 0:
             self.screensaver_timeout = GLib.timeout_add_seconds(self.blanking_time, self.show_screensaver)
 
     def show_screensaver(self):
+        if self.recovery_awake or self.screensaver is not None:
+            return False
         logging.debug("Showing Screensaver")
-        if self.screensaver is not None:
-            self.close_screensaver()
         self.remove_keyboard()
         for dialog in self.dialogs:
             logging.debug("Hiding dialog")
@@ -603,11 +626,15 @@ class KlipperScreen(Gtk.Window):
         self.power_devices(None, self._config.get_main_config().get("screen_on_devices", ""), on=True)
 
     def check_dpms_state(self):
+        if self.recovery_awake:
+            return True
         if not self.use_dpms:
+            self.dpms_timer = None
             return False
         state = functions.get_DPMS_state()
         if state == functions.DPMS_State.Fail:
             logging.info("DPMS State FAIL: Stopping DPMS Check")
+            self.dpms_timer = None
             self.set_dpms(False)
             return False
         elif state != functions.DPMS_State.On:
@@ -627,15 +654,17 @@ class KlipperScreen(Gtk.Window):
         self.set_screenblanking_timeout(self._config.get_main_config().get('screen_blanking'))
 
     def set_screenblanking_timeout(self, time):
+        for timer in (self.dpms_timer, self.screensaver_timeout):
+            if timer is not None:
+                GLib.source_remove(timer)
+        self.dpms_timer = self.screensaver_timeout = None
         os.system("xset -display :0 s blank")
         os.system("xset -display :0 s off")
         self.use_dpms = self._config.get_main_config().getboolean("use_dpms", fallback=True)
 
         if time == "off":
             logging.debug(f"Screen blanking: {time}")
-            if self.screensaver_timeout is not None:
-                GLib.source_remove(self.screensaver_timeout)
-                self.screensaver_timeout = None
+            self.blanking_time = 0
             os.system("xset -display :0 dpms 0 0 0")
             return
 
@@ -651,10 +680,11 @@ class KlipperScreen(Gtk.Window):
                 logging.debug("Using DPMS")
                 os.system("xset -display :0 s off")
                 os.system(f"xset -display :0 dpms 0 {self.blanking_time} 0")
-                GLib.timeout_add_seconds(1, self.check_dpms_state)
+                self.dpms_timer = GLib.timeout_add_seconds(1, self.check_dpms_state)
                 return
         # Without dpms just blank the screen
         logging.debug("Not using DPMS")
+        self.use_dpms = False
         os.system("xset -display :0 dpms 0 0 0")
         self.reset_screensaver_timeout()
         return
