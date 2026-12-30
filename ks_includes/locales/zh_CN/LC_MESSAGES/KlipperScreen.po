@@ -1043,3 +1043,9 @@ msgstr "断电续打"
 
 msgid "Bed"
 msgstr "热床"
+
+msgid "Recovery stopped. Check bed mesh and Z offset before retrying."
+msgstr "续打已停止，请先核对热床网格、Z 偏移和实际高度。"
+
+msgid "Restore the original bed mesh before resuming."
+msgstr "原热床网格缺失或已改变，请先恢复打印时的网格。"
