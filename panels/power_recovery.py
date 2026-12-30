@@ -77,7 +77,9 @@ class PowerRecoveryPanel(ScreenPanel):
     def process_update(self, action, data):
         if self.timer is None or action != "notify_status_update":
             return
-        if any(name in data for name in ("extruder", "extruder1", "heater_bed", "virtual_sdcard")):
+        # Short lifts may finish before the next one-second timer tick.
+        if (any(name in data for name in ("extruder", "extruder1", "heater_bed", "virtual_sdcard"))
+                or "live_position" in data.get("motion_report", {}) or "homed_axes" in data.get("toolhead", {})):
             self.last_update = time.monotonic()
             self.queried_at = None
             self.refresh()
@@ -104,10 +106,15 @@ class PowerRecoveryPanel(ScreenPanel):
             if isinstance(temp, (int, float)) and isinstance(target, (int, float)):
                 temperatures.append(f"{label}   {temp:.1f} / {target:.0f} °C")
                 heating |= target > 0 and temp < target - 1
-        if stage in (None, "prepare") and heating:
-            stage = "heat"
-        title = {"heat": _("Preheating"), "home": _("Homing axes"),
-                 "position": _("Returning to print position")}.get(stage, _("Preparing"))
+        # Older hosts only expose a generic heating stage. Never infer that
+        # the nozzle is ready to move from a temperature reading on the UI.
+        title = {
+            "nozzle": _("Preheating nozzle to release the print"),
+            "lift": _("Moving Z toward Z MAX"),
+            "heat": _("Preheating to print temperature"),
+            "home": _("Homing axes"),
+            "position": _("Returning to print position"),
+        }.get(stage, _("Preheating") if heating else _("Preparing"))
         if title != self.stage:
             logging.info("Power recovery panel: %s, heaters=%d", title, len(temperatures))
             self.stage = title
