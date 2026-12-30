@@ -276,6 +276,78 @@ class TestProduction(unittest.TestCase):
         self.assertIsNone(panel.prompt)
         self.assertIsNotNone(panel.timer)
 
+    def test_recovery_warm_nozzle_then_lift_without_reissuing_commands(self):
+        panel, save = self._recovery_fixture()
+        save(source="auto", current_layer=8, total_layer=192, machine_xyz=[97.681, 119.453, 2.252],
+             movement={"last_position": [97.681, 119.453, 2.05], "base_position": [0, 0, 0]})
+        update = self.screen._websocket_callback
+        label = panel.labels["progress"]
+        zh = gettext.translation("KlipperScreen", localedir=ROOT / "ks_includes/locales", languages=["zh_CN"])
+        with patch("builtins._", zh.gettext):
+            update("notify_status_update", {
+                "virtual_sdcard": {"recovering": True, "recovery_stage": "nozzle"},
+                "extruder": {"temperature": 103.4, "target": 150},
+                "motion_report": {"live_position": [0, 0, 0]}, "toolhead": {"homed_axes": ""}})
+            self.screen.state_ready()
+            text = label.set_text.call_args[0][0]
+            for value in ("正在预热喷头，准备脱离模型", "103.4 / 150", "2.050 mm", "2.252 mm", "8 / 192"):
+                self.assertIn(value, text)
+            self.assertNotIn("当前 Z", text)
+            update("notify_status_update", {"virtual_sdcard": {"recovery_stage": "lift"},
+                                            "toolhead": {"homed_axes": "z"}})
+            panel.last_update -= 4
+            panel.refresh()
+            method, params, callback, token = self.screen._ws.send_method.call_args[0]
+            update("notify_status_update", {"motion_report": {"live_position": [0, 0, 4.252]}})
+            stale = {"motion_report": {"live_position": [0, 0, 0]}}
+            callback({"result": {"status": stale}}, method, params, token)
+            text = label.set_text.call_args[0][0]
+            self.assertIn("Z 轴正在向 Z MAX 方向移动", text)
+            self.assertIn("当前 Z  4.252 mm", text)
+            update("notify_status_update", {"virtual_sdcard": {"recovery_stage": "heat"},
+                                            "extruder": {"temperature": 152, "target": 220}})
+            text = label.set_text.call_args[0][0]
+            self.assertIn("正在恢复打印温度", text)
+            self.assertIn("152.0 / 220", text)
+        self.screen._ws.klippy.gcode_script.assert_not_called()
+
+    def test_recovery_preheat_does_not_trigger_backup_tool_resume(self):
+        screen = self.screen
+        self.printer.config = {"extruder": {}, "extruder1": {}}
+        self.printer.devices = {name: {"target": 150, "temperature": 151} for name in self.printer.config}
+        for pending, active, counter in ((True, False, 5), (False, True, 6)):
+            screen.recovery_pending = pending
+            self.printer.data["virtual_sdcard"]["recovering"] = active
+            screen.check_filament_cnt = counter
+            self.assertTrue(screen.charge_filament())
+            self.assertEqual(screen.check_filament_cnt, 0)
+        send = screen._ws.klippy.gcode_script
+        send.assert_not_called()
+        self.printer.data["virtual_sdcard"]["recovering"] = False
+        screen.check_filament_cnt = 5
+        self.assertTrue(screen.charge_filament())
+        self.assertEqual([args[0] for args, _ in send.call_args_list], ["M104 T0 S0", "RESUME"])
+
+    def test_recovery_preheat_error_is_localized_once_and_can_retry(self):
+        panel, _save = self._recovery_fixture()
+        screen = self.screen
+        zh = gettext.translation("KlipperScreen", localedir=ROOT / "ks_includes/locales", languages=["zh_CN"])
+        screen.state_ready()
+        for raw, expected in (("Recovery nozzle temperature below minimum", "未抬升 Z 轴"),
+                              ("Invalid recovery nozzle temperature", "喷头预热温度无效")):
+            panel._prompt_action(None, Gtk.ResponseType.OK, panel.prompt)
+            self.assertIsNone(panel.prompt)
+            reply = {"error": {"message": str({"error": "WebRequestError", "message": raw})}}
+            with patch("builtins._", zh.gettext), self.assertLogs(level="ERROR"):
+                screen._websocket_callback("notify_gcode_response", "!! " + raw)
+                screen._recovery_result(reply, None, None)
+                screen._websocket_callback("notify_gcode_response", "!! " + raw)
+            self.assertIn(expected, panel.prompt[0])
+            self.assertEqual(panel.prompt[1][0]["response"], Gtk.ResponseType.OK)
+            self.assertIsNone(panel.timer)
+        self.assertEqual(screen._ws.klippy.gcode_script.call_count, 2)
+        screen.show_popup_message.assert_not_called()
+
     def test_recovery_mismatched_checkpoint(self):
         panel, save = self._recovery_fixture()
         for mismatch in ({"filename": "other.gcode"}, {"byte": 81}, {"movement": {}}):
